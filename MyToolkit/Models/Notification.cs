@@ -60,9 +60,6 @@ public partial class Notification : ObservableObject
         Icon = string.Empty;
     }
 
-    [JsonIgnore]
-    public string TimeAgo => Services.Time.TimeAgo.Relative(CreatedAt);
-
     /// <summary>
     /// Builds a Notification from an FCM push data payload (all string values).
     /// Lets the push-tap path reuse the same navigation logic as the in-app list.
