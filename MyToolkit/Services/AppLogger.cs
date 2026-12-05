@@ -114,10 +114,6 @@ public partial class AppLogger : IDisposable
         }
     }
 
-    /// <summary>Logs a backend API error envelope (level <c>WARN</c>).</summary>
-    public virtual void LogApiError(IApiError error, string context)
-        => Log("WARN", $"{context}: [{error.StatusCode}] {error.ErrorCode ?? "ERROR"}: {error.Message}");
-
     // "name key=value ..." contexts differ per occurrence; only the name identifies the failing place.
     private static string EventName(string context)
     {

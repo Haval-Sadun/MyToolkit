@@ -21,7 +21,7 @@ public class ErrorReport
 /// <see cref="HandleAsync"/>. Every error is handled the same way: logged with full
 /// detail, then shown as a brief non-blocking toast. The toast carries a tappable
 /// "Details" action that opens the full scrollable <see cref="ErrorReportPage"/> on demand
-/// (exception type, message, stack trace, inner-exception chain, server trace id / stack).
+/// (exception type, message, stack trace, inner-exception chain).
 ///
 /// User-facing copy comes from the app's <see cref="IErrorTextProvider"/>; the toast
 /// presenter is app-supplied (defaults to a no-op when none is registered).
@@ -54,17 +54,6 @@ public class ErrorHandler
     /// <summary>Fire-and-forget convenience for event handlers and code-behind.</summary>
     public void Handle(Exception ex, string context) => _ = HandleAsync(ex, context);
 
-    /// <summary>
-    /// Shows a toast for a non-throwing API error (from a <c>Result&lt;T&gt;</c> failure).
-    /// A "Details" button is available so the user can inspect the full report.
-    /// </summary>
-    public void Handle(IApiError error, string context)
-    {
-        _logger.LogApiError(error, context);
-        var report = BuildFromApiError(error, context);
-        _ = ShowToastAsync(error.Message, report);
-    }
-
     /// <summary>Logs with full detail but shows no UI. For unrecoverable background failures.</summary>
     public void HandleSilent(Exception ex, string context)
         => LogReport(ex, context, Build(ex, context));
@@ -78,7 +67,6 @@ public class ErrorHandler
     private string FriendlyMessage(Exception ex) => ex switch
     {
         AppException app when !string.IsNullOrWhiteSpace(app.UserMessage) => app.UserMessage,
-        ApiException api when !string.IsNullOrWhiteSpace(api.Message)    => api.Message,
         TaskCanceledException or OperationCanceledException               => _text.TimeoutError,
         HttpRequestException                                              => _text.NetworkError,
         _                                                                 => _text.UnexpectedError
@@ -99,8 +87,7 @@ public class ErrorHandler
 
     private ErrorReport Build(Exception ex, string? context)
     {
-        var traceId = (ex as ApiException)?.ServerTraceId
-                      ?? Guid.NewGuid().ToString("N")[..12];
+        var traceId = Guid.NewGuid().ToString("N")[..12];
 
         var sb = new StringBuilder();
         sb.AppendLine($"Trace ID : {traceId}");
@@ -123,34 +110,6 @@ public class ErrorHandler
         };
     }
 
-    private ErrorReport BuildFromApiError(IApiError error, string context)
-    {
-        var api = error as ApiException;
-        var traceId = api?.ServerTraceId ?? Guid.NewGuid().ToString("N")[..12];
-
-        var sb = new StringBuilder();
-        sb.AppendLine($"Trace ID : {traceId}");
-        sb.AppendLine($"Time     : {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-        sb.AppendLine($"Context  : {context}");
-        sb.AppendLine($"Status   : {error.StatusCode}");
-        if (!string.IsNullOrEmpty(error.ErrorCode)) sb.AppendLine($"Code     : {error.ErrorCode}");
-        sb.AppendLine($"Message  : {error.Message}");
-        if (api != null)
-        {
-            sb.AppendLine($"HTTP     : {api.Method} {api.Endpoint}");
-            if (!string.IsNullOrEmpty(api.RawBody))          sb.AppendLine($"Body     : {api.RawBody}");
-            if (!string.IsNullOrEmpty(api.ServerStackTrace)) sb.AppendLine($"\nServer stack trace:\n{api.ServerStackTrace}");
-        }
-
-        return new ErrorReport
-        {
-            TraceId        = traceId,
-            Summary        = error.Message,
-            TimestampLocal = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-            FullDetail     = sb.ToString()
-        };
-    }
-
     private static void AppendException(StringBuilder sb, Exception ex, int depth)
     {
         var indent = new string(' ', depth * 2);
@@ -158,19 +117,6 @@ public class ErrorHandler
         sb.AppendLine($"{indent}── {label} ──");
         sb.AppendLine($"{indent}Type    : {ex.GetType().FullName}");
         sb.AppendLine($"{indent}Message : {ex.Message}");
-
-        if (ex is ApiException api)
-        {
-            sb.AppendLine($"{indent}HTTP    : {api.Method} {api.Endpoint} → {(int)api.StatusCode} {api.StatusCode}");
-            if (!string.IsNullOrEmpty(api.ServerCode))      sb.AppendLine($"{indent}Code    : {api.ServerCode}");
-            if (!string.IsNullOrEmpty(api.ServerTraceId))   sb.AppendLine($"{indent}Server  : trace {api.ServerTraceId}");
-            if (!string.IsNullOrEmpty(api.RawBody))         sb.AppendLine($"{indent}Body    : {api.RawBody}");
-            if (!string.IsNullOrEmpty(api.ServerStackTrace))
-            {
-                sb.AppendLine($"{indent}Server stack trace:");
-                sb.AppendLine(api.ServerStackTrace);
-            }
-        }
 
         if (!string.IsNullOrEmpty(ex.StackTrace))
         {
@@ -197,9 +143,8 @@ public class ErrorHandler
                           ?? Shell.Current?.Navigation;
                 if (nav == null) { _reportVisible = false; return; }
 
-                var theme    = ServiceHelper.GetSafe<IErrorPageTheme>() ?? new DefaultErrorPageTheme();
-                var reporter = ServiceHelper.GetSafe<IErrorReporter>() ?? new EmailComposeReporter(_text);
-                var vm       = new MyToolkit.ViewModels.ErrorReportViewModel(report, _text, theme, reporter, _toast);
+                var theme = ServiceHelper.GetSafe<IErrorPageTheme>() ?? new DefaultErrorPageTheme();
+                var vm    = new MyToolkit.ViewModels.ErrorReportViewModel(report, _text, theme);
                 var page  = new ErrorReportPage(vm);
                 page.Disappearing += (_, _) => _reportVisible = false;
                 await nav.PushModalAsync(page);

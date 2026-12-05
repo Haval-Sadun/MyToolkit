@@ -7,7 +7,7 @@
                    x:DataType="vm:ErrorReportViewModel"
                    BackgroundColor="{Binding Theme.PageBackground}">
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto"
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto"
           Padding="20,52,20,28" RowSpacing="0">
 
         <!-- ① Header: warning icon · title · ✕ close -->
@@ -40,26 +40,8 @@
                    TextColor="{Binding Theme.TraceColor}" />
         </VerticalStackLayout>
 
-        <!-- ③ "What were you doing?" + description Entry -->
-        <VerticalStackLayout Grid.Row="2" Spacing="6" Margin="0,0,0,16">
-            <Label Text="{Binding WhatWereYouDoingLabel}"
-                   FontSize="13"
-                   TextColor="{Binding Theme.SectionLabelColor}" />
-            <Border StrokeThickness="1" StrokeShape="RoundRectangle 10"
-                    Stroke="{Binding Theme.InputBorderBrush}"
-                    BackgroundColor="{Binding Theme.InputBackground}"
-                    Padding="4,2">
-                <Entry Text="{Binding UserDescription}"
-                       Placeholder="{Binding DescriptionPlaceholder}"
-                       PlaceholderColor="{Binding Theme.TraceColor}"
-                       TextColor="{Binding Theme.InputTextColor}"
-                       BackgroundColor="{Binding Theme.InputBackground}"
-                       FontSize="13" Margin="4,0" />
-            </Border>
-        </VerticalStackLayout>
-
-        <!-- ④ Technical details: section header + scrollable monospace box -->
-        <Grid Grid.Row="3" RowDefinitions="Auto,*" RowSpacing="6" Margin="0,0,0,10">
+        <!-- ③ Technical details: section header + scrollable monospace box -->
+        <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="6" Margin="0,0,0,10">
 
             <!-- [Copy]  Technical Error Details -->
             <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
@@ -91,18 +73,8 @@
             </Border>
         </Grid>
 
-        <!-- ⑤ Send to Admin button (hidden when no admin e-mail configured) -->
-        <Button Grid.Row="4"
-                Text="{Binding SendToAdminLabel}"
-                Command="{Binding SendToAdminCommand}"
-                IsVisible="{Binding CanSendToAdmin}"
-                TextColor="{Binding Theme.SecondaryButtonTextColor}"
-                BackgroundColor="{Binding Theme.CopyButtonBackground}"
-                FontSize="14" CornerRadius="12" HeightRequest="50"
-                Margin="0,0,0,10" />
-
-        <!-- ⑥ Branding badge -->
-        <HorizontalStackLayout Grid.Row="5"
+        <!-- ④ Branding badge -->
+        <HorizontalStackLayout Grid.Row="3"
                                HorizontalOptions="Center"
                                Margin="0,0,0,16">
             <Border StrokeThickness="0" StrokeShape="RoundRectangle 14"
@@ -114,8 +86,8 @@
             </Border>
         </HorizontalStackLayout>
 
-        <!-- ⑦ Close button -->
-        <Button Grid.Row="6"
+        <!-- ⑤ Close button -->
+        <Button Grid.Row="4"
                 Text="{Binding CloseLabel}"
                 TextColor="{Binding Theme.SecondaryButtonTextColor}"
                 BackgroundColor="Transparent"

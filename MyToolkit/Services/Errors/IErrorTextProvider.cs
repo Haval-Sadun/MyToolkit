@@ -13,12 +13,6 @@ public interface IErrorTextProvider
     /// <summary>Headline shown at the top of the error report modal.</summary>
     string ErrorReportTitle { get; }
 
-    /// <summary>Question shown above the user-description input.</summary>
-    string WhatWereYouDoingLabel => "What were you doing when the error occurred?";
-
-    /// <summary>Placeholder text inside the user-description Entry.</summary>
-    string DescriptionPlaceholder => "Describe what happened… (optional)";
-
     /// <summary>Section header above the technical detail box.</summary>
     string TechnicalDetailsLabel => "Technical Error Details";
 
@@ -50,24 +44,6 @@ public interface IErrorTextProvider
 
     /// <summary>Label for the toast action button that opens the full report.</summary>
     string ErrorDetailsButton => "Details";
-
-    /// <summary>
-    /// Admin e-mail address for the "Send to Admin" button on the error report page.
-    /// Return an empty string (default) to hide the button entirely.
-    /// </summary>
-    string AdminEmail => string.Empty;
-
-    /// <summary>Label for the "Send to Admin" button on the error report page.</summary>
-    string SendToAdminLabel => "Send to Admin";
-
-    /// <summary>Subject line used when composing the admin error report e-mail.</summary>
-    string AdminEmailSubject => "Error Report";
-
-    /// <summary>Toast shown when the email client fails or is unavailable.</summary>
-    string EmailSendFailed => "Failed to send email";
-
-    /// <summary>Success toast shown after a report is submitted via a backend reporter.</summary>
-    string ReportSentLabel => "Report submitted. Thank you.";
 
     /// <summary>Renders the trace/timestamp sub-label.</summary>
     string TraceLabel(string traceId, string timestampLocal);

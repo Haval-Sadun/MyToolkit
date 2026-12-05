@@ -93,7 +93,6 @@ public abstract partial class ToolkitViewModel : ObservableObject, ILifecycleAwa
         var text = ServiceHelper.GetSafe<IErrorTextProvider>();
         return ex switch
         {
-            ApiException api => api.Message,
             AppException app => app.UserMessage,
             HttpRequestException => text?.NetworkError ?? ex.Message,
             _ => text?.UnexpectedError ?? ex.Message

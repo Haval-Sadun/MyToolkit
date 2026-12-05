@@ -23,11 +23,6 @@ public interface IErrorPageTheme
     Color DetailBoxBorder     { get; }
     Color DetailTextColor     { get; }
 
-    // ── User-description entry ───────────────────────────────────────────────
-    Color InputBackground  { get; }
-    Color InputBorderColor { get; }
-    Color InputTextColor   { get; }
-
     // ── Buttons ──────────────────────────────────────────────────────────────
     Color CopyButtonBackground      { get; }
     Color CopyButtonTextColor       { get; }
@@ -42,7 +37,6 @@ public interface IErrorPageTheme
 
     // ── Brush wrappers (for Border.Stroke bindings) ──────────────────────────
     SolidColorBrush DetailBoxBorderBrush => new(DetailBoxBorder);
-    SolidColorBrush InputBorderBrush     => new(InputBorderColor);
 }
 
 /// <summary>Dark defaults — used when no <see cref="IErrorPageTheme"/> is registered.</summary>
@@ -58,9 +52,6 @@ public sealed class DefaultErrorPageTheme : IErrorPageTheme
     public Color DetailBoxBackground      => Color.FromArgb("#0B0B0D");
     public Color DetailBoxBorder          => Color.FromArgb("#1E293B");
     public Color DetailTextColor          => Color.FromArgb("#CBD5E1");
-    public Color InputBackground          => Color.FromArgb("#1A1A1E");
-    public Color InputBorderColor         => Color.FromArgb("#2D2D35");
-    public Color InputTextColor           => Color.FromArgb("#E2E8F0");
     public Color CopyButtonBackground     => Color.FromArgb("#1E293B");
     public Color CopyButtonTextColor      => Color.FromArgb("#BBFF00");
     public Color PrimaryButtonBackground  => Color.FromArgb("#BBFF00");

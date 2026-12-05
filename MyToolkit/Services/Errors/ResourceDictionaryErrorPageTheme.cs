@@ -49,9 +49,6 @@ public sealed class ResourceDictionaryErrorPageTheme : IErrorPageTheme
     public Color DetailBoxBackground      => Surface;
     public Color DetailBoxBorder          => Muted.WithAlpha(0.35f);
     public Color DetailTextColor          => OnSurface.WithAlpha(0.85f);
-    public Color InputBackground          => Surface;
-    public Color InputBorderColor         => Accent;
-    public Color InputTextColor           => Colors.White;
     public Color CopyButtonBackground     => Surface;
     public Color CopyButtonTextColor      => Accent;
     public Color PrimaryButtonBackground  => Accent;
