@@ -39,7 +39,6 @@
 	<ItemGroup Condition="'$(TargetFramework)' != 'net11.0'">
 		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
 		<PackageReference Include="UXDivers.Popups.Maui" Version="0.9.4" />
-		<PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
 	</ItemGroup>
 
 	<!-- The files the platform-free (net11.0) build compiles. -->

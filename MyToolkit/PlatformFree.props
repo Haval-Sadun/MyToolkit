@@ -26,8 +26,6 @@
     <PlatformFreeSource Include="Services\AppLogger.cs" />
     <PlatformFreeSource Include="Services\AppRestarter.cs" />
     <PlatformFreeSource Include="Services\AppVersionSource.cs" />
-    <PlatformFreeSource Include="Services\Auth\AuthEnvelope.cs" />
-    <PlatformFreeSource Include="Services\Auth\IAuthStateProvider.cs" />
     <PlatformFreeSource Include="Services\Concurrency\BackgroundTaskTracker.cs" />
     <PlatformFreeSource Include="Services\Concurrency\OrderedTaskQueue.cs" />
     <PlatformFreeSource Include="Services\Concurrency\SingleFlight.cs" />
@@ -36,11 +34,7 @@
     <PlatformFreeSource Include="Services\Errors\IErrorToastPresenter.cs" />
     <PlatformFreeSource Include="Services\KeyboardDismiss.cs" />
     <PlatformFreeSource Include="Services\Navigation\INavigationDiagnostics.cs" />
-    <PlatformFreeSource Include="Services\Net\ApiClientOptions.cs" />
-    <PlatformFreeSource Include="Services\Net\ApiExceptionFactory.cs" />
-    <PlatformFreeSource Include="Services\Net\CommonResponses.cs" />
     <PlatformFreeSource Include="Services\Net\INetworkStatus.cs" />
-    <PlatformFreeSource Include="Services\Net\ISessionExpiredHandler.cs" />
     <PlatformFreeSource Include="Services\Popups\PopupPalette.cs" />
     <PlatformFreeSource Include="Services\ServiceHelper.cs" />
     <PlatformFreeSource Include="Storage\ImageDiskCache.cs" />
