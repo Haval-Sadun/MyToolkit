@@ -22,7 +22,6 @@
     <PlatformFreeSource Include="Logging\LogSession.cs" />
     <PlatformFreeSource Include="Logging\LogWriter.cs" />
     <PlatformFreeSource Include="Logging\SizeRotatingFile.cs" />
-    <PlatformFreeSource Include="Models\RangeObservableCollection.cs" />
     <PlatformFreeSource Include="Services\AppLogger.cs" />
     <PlatformFreeSource Include="Services\AppRestarter.cs" />
     <PlatformFreeSource Include="Services\AppVersionSource.cs" />
@@ -33,7 +32,6 @@
     <PlatformFreeSource Include="Services\Errors\IErrorTextProvider.cs" />
     <PlatformFreeSource Include="Services\Errors\IErrorToastPresenter.cs" />
     <PlatformFreeSource Include="Services\KeyboardDismiss.cs" />
-    <PlatformFreeSource Include="Services\Navigation\INavigationDiagnostics.cs" />
     <PlatformFreeSource Include="Services\Net\INetworkStatus.cs" />
     <PlatformFreeSource Include="Services\Popups\PopupPalette.cs" />
     <PlatformFreeSource Include="Services\ServiceHelper.cs" />

@@ -1,5 +1,4 @@
 using MyToolkit.Threading;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace MyToolkit.Services.Navigation;
 
@@ -7,11 +6,9 @@ namespace MyToolkit.Services.Navigation;
 /// Thin, centralized wrapper around Shell navigation. Every navigation:
 ///   - runs on the UI thread (callers may be on a background continuation),
 ///   - is guarded against re-entrancy so a double-tap can't push the same page twice,
-///   - never throws to the caller — failures are routed to <see cref="INavigationDiagnostics"/>.
+///   - never throws to the caller — failures are written to <see cref="AppLogger"/>.
 /// This is intentionally a static helper, not a DI service: navigation has no per-call
-/// state and a single global re-entrancy guard is exactly what we want. Diagnostics
-/// (logging + error surfacing) are resolved optionally from DI, so each app plugs in
-/// its own logger/error UX without the toolkit depending on either.
+/// state and a single global re-entrancy guard is exactly what we want.
 /// </summary>
 public static class Navigator
 {
@@ -24,8 +21,7 @@ public static class Navigator
     /// <summary>A push or pop is running. A tab switch started now would collide with it inside Shell ("Pending Navigations still processing").</summary>
     public static bool IsBusy => Volatile.Read(ref _navigating) != 0 && !_routing;
 
-    private static INavigationDiagnostics? Diagnostics =>
-        IPlatformApplication.Current?.Services.GetService<INavigationDiagnostics>();
+    private static AppLogger? Logger => ServiceHelper.GetSafe<AppLogger>();
 
     public static Task PushAsync(Page page) =>
         RunGuarded(nameof(PushAsync), nav => nav.PushAsync(page));
@@ -65,7 +61,7 @@ public static class Navigator
         // Drop overlapping navigations (e.g. rapid double-taps) rather than racing them.
         if (Interlocked.CompareExchange(ref _navigating, 1, 0) != 0)
         {
-            Diagnostics?.Log($"Navigation '{op}' skipped — another navigation is in progress.");
+            Logger?.Log("INFO", $"Navigation '{op}' skipped — another navigation is in progress.");
             return;
         }
 
@@ -76,25 +72,20 @@ public static class Navigator
                 var nav = Shell.Current?.Navigation;
                 if (Shell.Current is null || nav is null)
                 {
-                    Diagnostics?.Log($"Navigation '{op}' skipped — Shell not ready.");
+                    Logger?.Log("INFO", $"Navigation '{op}' skipped — Shell not ready.");
                     return;
                 }
 
-                Diagnostics?.Log($"Navigation '{op}'");
                 var started = System.Diagnostics.Stopwatch.GetTimestamp();
                 await action(nav);
                 var took = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
                 if (took >= 150)
-                    Diagnostics?.Log($"Navigation '{op}' took {took:0} ms.");
+                    Logger?.Log("INFO", $"Navigation '{op}' took {took:0} ms.");
             });
         }
         catch (Exception ex)
         {
-            // No diagnostics registered must not mean the failure vanishes.
-            if (Diagnostics is { } diagnostics)
-                diagnostics.HandleError(ex, $"Navigation '{op}'");
-            else
-                ServiceHelper.GetSafe<AppLogger>()?.LogException(ex, $"Navigation '{op}'");
+            Logger?.LogException(ex, $"Navigation '{op}'");
         }
         finally
         {
