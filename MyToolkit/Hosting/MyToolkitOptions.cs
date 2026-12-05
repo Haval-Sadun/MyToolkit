@@ -9,7 +9,7 @@ namespace MyToolkit.Hosting;
 /// <summary>What an app tells <c>UseMyToolkit</c>. Required members are checked at startup; everything else has a default.</summary>
 public sealed class MyToolkitOptions
 {
-    /// <summary>Required. Names the app in log exports and diagnostics.</summary>
+    /// <summary>Required. Names the app in log exports and diagnostics, and its environment variables (<c>{APPNAME}_*</c>, see <see cref="Diagnostics.AppIdentity"/>).</summary>
     public string? AppName { get; set; }
 
     /// <summary>Required. The app's localized strings.</summary>
@@ -39,6 +39,9 @@ public sealed class MyToolkitOptions
     /// <summary>Logs and flushes unhandled exceptions before the process goes down.</summary>
     public bool HookUnhandledExceptions { get; set; } = true;
 
+    /// <summary>Keeps the breadcrumb trail (<c>crash-trail.log</c> in the log folder) and marks unhandled and pre-crash exceptions on it; the environment variable <c>{APPNAME}_TRAIL=0</c> turns it off.</summary>
+    public bool CrashTrail { get; set; } = true;
+
     /// <summary>Palette tokens that must exist as {Token}Light and {Token}Dark; apps may add their own.</summary>
     public IList<string> ColorTokens { get; } = new List<string>(ToolkitChecks.RequiredColorTokens);
 
@@ -53,7 +56,7 @@ public sealed class MyToolkitOptions
 
     internal Type? ErrorPageThemeType { get; private set; }
 
-    /// <summary>Required: the app's localized error copy.</summary>
+    /// <summary>The app's own error copy. Without it, <see cref="LocalizedErrorTextProvider"/> reads the <c>Toolkit_Error_*</c> keys from <see cref="Strings"/>.</summary>
     public void UseErrorText<T>() where T : class, IErrorTextProvider => ErrorTextType = typeof(T);
 
     /// <summary>Replaces the default toast (swipe-dismissable, with a Details action).</summary>

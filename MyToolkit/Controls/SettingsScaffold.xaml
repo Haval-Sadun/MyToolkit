@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:tk="clr-namespace:MyToolkit.Controls"
+             x:Class="MyToolkit.Controls.SettingsScaffold"
+             x:Name="Root">
+
+    <!-- Content is set by name: this view's [ContentProperty] is Body, which is for the pages that use it, and would otherwise take this grid before BodyHost exists. -->
+    <ContentView.Content>
+    <!-- The frame every settings page shares: back arrow and title on top, a scrolling body, and a scrim with a spinner while an action runs. Colours come from the code-behind (theme tokens). -->
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Manual back arrow: apps hide the Shell nav bar, so pushed pages build their own. -->
+        <Grid Grid.Row="0" HeightRequest="64" Padding="10,0" ColumnDefinitions="Auto,*">
+            <tk:IconButton x:Name="BackButton" Grid.Column="0"
+                           GlyphSize="24"
+                           WidthRequest="48"
+                           HeightRequest="48"
+                           Clicked="OnBackTapped" />
+            <Label x:Name="TitleLabel" Grid.Column="1" FontSize="22" FontFamily="OpenSansSemibold" Text="{Binding Title, Source={x:Reference Root}}" VerticalOptions="Center" />
+        </Grid>
+
+        <ScrollView x:Name="BodyScroll" Grid.Row="1">
+            <ContentView x:Name="BodyHost" Padding="16,0,16,24" VerticalOptions="Start" />
+        </ScrollView>
+
+        <!-- For a body that lays out and scrolls itself (two panes): it gets the whole row. -->
+        <ContentView x:Name="FixedHost" Grid.Row="1" IsVisible="False" />
+
+        <!-- Covers the whole page (header included); the scrim also swallows taps. -->
+        <Grid Grid.RowSpan="2" IsVisible="{Binding IsBusy, Source={x:Reference Root}}" BackgroundColor="#80000000">
+            <ActivityIndicator x:Name="Spinner"
+                               IsRunning="{Binding IsBusy, Source={x:Reference Root}}"
+                               WidthRequest="48"
+                               HeightRequest="48"
+                               HorizontalOptions="Center"
+                               VerticalOptions="Center" />
+        </Grid>
+    </Grid>
+    </ContentView.Content>
+</ContentView>

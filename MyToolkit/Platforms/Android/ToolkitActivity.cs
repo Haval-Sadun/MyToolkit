@@ -3,7 +3,7 @@ using Android.Views;
 
 namespace MyToolkit.Platforms.Android;
 
-/// <summary>The base of an app's MainActivity: Shell's tab bar gets its system-bar inset and sideways drags over a SegmentedControl are followed before any child can take them. UseMyToolkit checks that the activity derives from it.</summary>
+/// <summary>The base of an app's MainActivity: Shell's tab bar gets its system-bar inset, sideways drags over a SegmentedControl are followed before any child can take them, and <see cref="IntentSenderLauncher"/> gets its results. UseMyToolkit checks that the activity derives from it.</summary>
 public abstract class ToolkitActivity : MauiAppCompatActivity
 {
     protected override void OnCreate(Bundle? savedInstanceState)
@@ -20,5 +20,22 @@ public abstract class ToolkitActivity : MauiAppCompatActivity
             return true;
 
         return base.DispatchTouchEvent(e);
+    }
+
+    protected override void OnDestroy()
+    {
+        // A rotation or theme change recreates the activity and the result still arrives; only a real finish drops it.
+        if (IsFinishing)
+            IntentSenderLauncher.CancelAll();
+
+        base.OnDestroy();
+    }
+
+    protected override void OnActivityResult(int requestCode, global::Android.App.Result resultCode, global::Android.Content.Intent? data)
+    {
+        if (IntentSenderLauncher.OnActivityResult(requestCode, resultCode))
+            return;
+
+        base.OnActivityResult(requestCode, resultCode, data);
     }
 }

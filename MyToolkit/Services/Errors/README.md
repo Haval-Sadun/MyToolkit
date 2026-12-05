@@ -6,23 +6,14 @@ The error model and the central exception sink.
 |------|-------|------|
 | `Exceptions.cs` | `AppException` | app-raised failure with a user-facing message |
 | `ErrorHandler.cs` | `ErrorReport`, `ErrorHandler` | central sink: logs, shows a toast with **Details**, opens the report page on demand |
-| `IErrorTextProvider.cs` | `IErrorTextProvider` | app-implemented localized copy for the error UI |
+| `IErrorTextProvider.cs` | `IErrorTextProvider` | localized copy for the error UI |
+| `LocalizedErrorTextProvider.cs` | `LocalizedErrorTextProvider` | the default provider: reads the `Toolkit_Error_*` keys (`LocalizedErrorTextProvider.Keys`) from the app's strings |
 | `IErrorToastPresenter.cs` | `IErrorToastPresenter`, `NoOpErrorToastPresenter` | how the toast is shown (app-supplied; no-op when none) |
 | `IErrorPageTheme.cs`, `ResourceDictionaryErrorPageTheme.cs` | `IErrorPageTheme` | colours of the report page |
 
 ## How an end app wires it up
 
-`ErrorHandler` depends on `AppLogger` (toolkit) and `IErrorTextProvider` (yours). Register the error pipeline first in `MauiProgram.cs`, because `ToolkitViewModel.RunSafeAsync` resolves `ErrorHandler` through the service locator on any throw:
-
-```csharp
-builder.Services.AddSingleton<AppLogger>();
-builder.Services.AddSingleton<IErrorTextProvider, AppErrorText>();
-builder.Services.AddSingleton<IErrorPageTheme, ResourceDictionaryErrorPageTheme>();
-builder.Services.AddSingleton<IErrorToastPresenter, AppErrorToastPresenter>();
-builder.Services.AddSingleton<ErrorHandler>();
-```
-
-Implement `IErrorTextProvider` once per app, pulling from your localization layer:
+`UseMyToolkit` registers the whole pipeline. By default the text comes from `LocalizedErrorTextProvider`: add the `Toolkit_Error_*` keys to the app's neutral `.resx` (and its translations); a missing one fails startup with its name. For the app's own wording, call `o.UseErrorText<AppErrorText>()` with a provider like this:
 
 ```csharp
 public sealed class AppErrorText : IErrorTextProvider

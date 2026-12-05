@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MyToolkit.Controls.PercentBar">
+
+    <!-- A track with the part done filled in the primary colour, and the percentage in the same colour beside it. -->
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+        <Grid x:Name="Bar" HeightRequest="6" VerticalOptions="Center">
+            <Border x:Name="Track" StrokeThickness="0">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="3" />
+                </Border.StrokeShape>
+            </Border>
+            <Border x:Name="Fill" StrokeThickness="0">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="3" />
+                </Border.StrokeShape>
+            </Border>
+        </Grid>
+        <Label x:Name="Percent" Grid.Column="1" FontSize="12" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+    </Grid>
+</ContentView>

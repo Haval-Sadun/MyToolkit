@@ -3,10 +3,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.LifecycleEvents;
+using MyToolkit.Controls;
+using MyToolkit.Diagnostics;
 using MyToolkit.Localization;
 using MyToolkit.Logging;
 using MyToolkit.Services;
 using MyToolkit.Services.Errors;
+using MyToolkit.Services.Navigation;
 using MyToolkit.Services.Net;
 using MyToolkit.Services.Popups;
 using UXDivers.Popups.Maui;
@@ -19,13 +22,21 @@ public static class MyToolkitHostingExtensions
     private static int _used;
 
     // The toolkit registers these itself, so a second registration by the app is a mistake.
-    private static readonly Type[] OwnedServices = [typeof(AppLogger), typeof(IErrorTextProvider), typeof(IErrorPageTheme), typeof(IErrorToastPresenter), typeof(ErrorHandler), typeof(IPopupPresenter), typeof(INetworkStatus), typeof(LogExporter)];
+    private static readonly Type[] OwnedServices = [typeof(AppLogger), typeof(IErrorTextProvider), typeof(IErrorPageTheme), typeof(IErrorToastPresenter), typeof(ErrorHandler), typeof(IPopupPresenter), typeof(INetworkStatus), typeof(LogExporter), typeof(InlinePanes), typeof(SettingsSectionNavigator), typeof(BackgroundMemoryRelease)];
+
+#if WINDOWS
+    private static readonly Type[] PlatformOwned = [typeof(Platforms.Windows.MainWindowSwitcher)];
+#else
+    private static readonly Type[] PlatformOwned = [];
+#endif
 
     public static MauiAppBuilder UseMyToolkit(this MauiAppBuilder builder, Action<MyToolkitOptions> configure)
     {
         var options = new MyToolkitOptions();
         configure(options);
         CheckOptions(options);
+        AppIdentity.Use(options.AppName!);
+        Experiments.Load();
 
         if (options.Version is not null)
             AppVersionSource.Override = options.Version;
@@ -38,16 +49,22 @@ public static class MyToolkitHostingExtensions
         RegisterServices(builder.Services, options);
         var own = builder.Services.Skip(ownStart).ToArray();
         builder.Services.AddAnnotatedServices(options.ServiceAssemblies.ToArray());
-        builder.Services.AddSingleton<IMauiInitializeService>(new StartupChecks(builder.Services, own, options.ErrorTextType is not null));
+        builder.Services.AddSingleton<IMauiInitializeService>(new StartupChecks(builder.Services, own));
+        builder.Services.AddSingleton<IMauiInitializeService>(new DiagnosticsStartup(options.CrashTrail));
 
         if (options.HookUnhandledExceptions)
             CrashHooks.Install();
+
+        // After the logging hooks: an unhandled exception is logged first, then marked and the trail's tail logged.
+        if (options.CrashTrail)
+            CrashHooks.InstallTrail();
 
         if (options.FlatEntries)
             EntryChrome.Apply();
 
         AddPlatformHooks(builder, options);
         builder.ConfigureLifecycleEvents(events => ToolkitStartup.Attach(events, options));
+        builder.ConfigureLifecycleEvents(BackgroundMemoryRelease.Attach);
         return builder;
     }
 
@@ -60,6 +77,8 @@ public static class MyToolkitHostingExtensions
 
         if (options.Strings is not null && !StringsLoad(options.Strings))
             problems.Add("options.Strings has no resources: check the base name (namespace + file name, no .resx) and the assembly.");
+        else if (options.Strings is { } strings && options.ErrorTextType is null)
+            ToolkitChecks.ErrorTextKeys(problems, key => HasString(strings, key), LocalizedErrorTextProvider.Keys);
 
         ToolkitChecks.ThrowIfAny(problems);
     }
@@ -76,18 +95,35 @@ public static class MyToolkitHostingExtensions
         }
     }
 
+    // The neutral file: every culture falls back to it.
+    private static bool HasString(System.Resources.ResourceManager strings, string key)
+    {
+        try
+        {
+            return !string.IsNullOrEmpty(strings.GetString(key, CultureInfo.InvariantCulture));
+        }
+        catch (System.Resources.MissingManifestResourceException)
+        {
+            return false;
+        }
+    }
+
     // Registered before the app's own services: ToolkitViewModel.RunSafeAsync resolves ErrorHandler through the locator on any throw.
     private static void RegisterServices(IServiceCollection services, MyToolkitOptions options)
     {
         services.TryAddSingleton<AppLogger>();
-        if (options.ErrorTextType is { } text)
-            services.TryAddSingleton(typeof(IErrorTextProvider), text);
-
+        services.TryAddSingleton(typeof(IErrorTextProvider), options.ErrorTextType ?? typeof(LocalizedErrorTextProvider));
         services.TryAddSingleton(typeof(IErrorPageTheme), options.ErrorPageThemeType ?? typeof(ResourceDictionaryErrorPageTheme));
         services.TryAddSingleton(typeof(IErrorToastPresenter), options.ErrorToastType ?? typeof(AppToastErrorPresenter));
         services.TryAddSingleton<ErrorHandler>();
         services.TryAddSingleton<IPopupPresenter, PopupPresenter>();
         services.TryAddSingleton<INetworkStatus, NetworkStatus>();
+        services.TryAddSingleton<BackgroundMemoryRelease>();
+#if WINDOWS
+        services.TryAddSingleton<Platforms.Windows.MainWindowSwitcher>();
+#endif
+        services.TryAddSingleton<InlinePanes>();
+        services.TryAddSingleton<SettingsSectionNavigator>();
         services.TryAddSingleton(provider => new LogExporter(provider.GetRequiredService<AppLogger>(), options.LogExport ?? new LogExporterOptions(options.AppName!, Array.Empty<string>(), Array.Empty<string>())));
     }
 
@@ -103,7 +139,7 @@ public static class MyToolkitHostingExtensions
     }
 
     /// <summary>Runs once the container exists: what only the finished registrations can show.</summary>
-    private sealed class StartupChecks(IServiceCollection services, ServiceDescriptor[] own, bool errorTextSet) : IMauiInitializeService
+    private sealed class StartupChecks(IServiceCollection services, ServiceDescriptor[] own) : IMauiInitializeService
     {
         private IServiceCollection? _services = services;
 
@@ -119,13 +155,27 @@ public static class MyToolkitHostingExtensions
             int Owned(Type type)
             {
                 var total = Registrations(type);
-                var intended = type != typeof(IErrorTextProvider) || errorTextSet;
-                return intended && !own.Any(descriptor => descriptor.ServiceType == type) ? total + 1 : total;
+                return !own.Any(descriptor => descriptor.ServiceType == type) ? total + 1 : total;
             }
 
-            ToolkitChecks.NoDuplicates(problems, OwnedServices, Owned);
-            ToolkitChecks.Required(problems, Registrations, typeof(IErrorTextProvider), "Call o.UseErrorText<T>() with the app's localized error text.");
+            // The default (LocalizedErrorTextProvider) is always registered, so only one that cannot be built fails here.
+            int Buildable(Type type) => Builds(provider, type) ? 1 : 0;
+
+            ToolkitChecks.NoDuplicates(problems, OwnedServices.Concat(PlatformOwned).ToArray(), Owned);
+            ToolkitChecks.Required(problems, Buildable, typeof(IErrorTextProvider), "Or it could not be built: check o.UseErrorText<T>() and the dependencies of that class.");
             ToolkitChecks.ThrowIfAny(problems);
+        }
+
+        private static bool Builds(IServiceProvider provider, Type type)
+        {
+            try
+            {
+                return provider.GetService(type) is not null;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
         }
     }
 }

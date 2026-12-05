@@ -31,20 +31,22 @@ dotnet test ..\..\ZagrosTune\tests\ZagrosTune.Tests\ZagrosTune.Tests.csproj -p:U
 | `ViewModels/` | MVVM base (`ToolkitViewModel`, `ILifecycleAware`, `ErrorReportViewModel`) |
 | `Views/` | Page base (`ToolkitPage`) and shared screens (`ErrorReportPage`) |
 | `Services/Errors/` | `AppException` + `ErrorHandler` (central exception sink: log, toast with Details, report page), `IErrorTextProvider`, `IErrorToastPresenter`, `IErrorPageTheme` |
-| `Services/Navigation/` | `Navigator` — re-entrancy-guarded Shell nav wrapper; `TransientPageNavigation` — builds/pushes transient detail pages and disposes their VMs once popped (call `TransientPageNavigation.ReleasePopped` from `Shell.OnNavigated`) |
+| `Services/Navigation/` | `Navigator` — re-entrancy-guarded Shell nav wrapper; `TransientPageNavigation` — builds/pushes transient detail pages and disposes their VMs once popped (call `TransientPageNavigation.ReleasePopped` from `Shell.OnNavigated`); `MainShell` — the main window's Shell (safe with a second window open, unlike `Shell.Current`) |
 | `Services/Net/` | `INetworkStatus`/`NetworkStatus` — online/unmetered over `Connectivity`, fail-open/fail-closed respectively |
 | `Services/Popups/` | `IPopupPresenter` / `PopupPresenter` — all modal dialogs; `PopupTheme`/`PopupPalette` |
 | `Services/Toasts/`, `Platforms/*/` | `AppToast` — swipe-dismissable `AndroidSnackbar` and `WindowsBanner` |
 | `Services/Concurrency/` | `OrderedTaskQueue` (actor mailbox), `BackgroundTaskTracker` (owned fire-and-forget work), `SingleFlight<T>` (coalesces concurrent work per key) — platform-free |
-| `Services/` (root) | `ServiceHelper` (locator), `AppLogger` (rolling file log), `AppRestarter`, `LinkShare`, `Haptics`, `KeyboardDismiss`, `AppVersionSource` |
+| `Services/` (root) | `ServiceHelper` (locator), `AppLogger` (rolling file log), `AppRestarter`, `LinkShare`, `Haptics`, `KeyboardDismiss`, `AppVersionSource`, `BackgroundMemoryRelease` (releases every registered `IMemoryReleasable` 30 s after the app is backgrounded or on the OS trim signal; registered and hooked by UseMyToolkit) |
+| `Platforms/Windows/` (window shell) | `AppTitleBar` (app-drawn title bar from colour tokens), `WindowPlacement` (open centered at a size), `MainWindowSwitcher` (main window + one replacement window, quit-vs-hide flag; registered by UseMyToolkit, the app attaches its main window) |
 | `Storage/` | `SqliteBackup`, `SqliteSchemaUpgrader` (`PRAGMA user_version` steps), `PreferenceSnapshot` + `IPreferenceStore`, `ImageDiskCache` — driver-agnostic ADO.NET, platform-free except `MauiPreferenceStore` |
 | `Collections/` | `LeastRecentlyUsedTracker`, `LeastRecentlyUsedCache<T>` — not thread-safe by design |
 | `Controls/` | Reusable controls (`IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `EdgeFade`, `DetailHeader` + `DetailTopBar`, `SkeletonBlock`, `BarChartView`, `EmptyStateView`, `MasterDetailView`, …) themed through `ThemeColors`: the app supplies `{Token}Light`/`{Token}Dark` colour resources (Material 3 roles) and the controls follow them |
 | `Controls/Sheets/` | Bottom sheets: choice, toggle, options, chip; `SheetPresenterExtensions` (`ChooseAsync`, `ToggleAsync`, `PickActionAsync`, `RunActionAsync`) |
 | `Behaviors/` | Drag-to-dismiss (`DragToDismissBehavior`, `DragLayer`, `DragDismissRules`) |
-| `Theme/` | `ThemeColors`, `Motion` (honours Android's "Remove animations"), `Breakpoints` (`Wide` = 840 dip, width not orientation), `Direction`, `UiThread` |
+| `Theme/` | `ThemeColors`, `Motion` (honours Android's "Remove animations"), `Breakpoints` (`Wide` = 900 dip, width not orientation), `Direction`, `UiThread` |
 | `Localization/` | `Localizer`, `{loc:Localize}`, `LanguageCatalog`, `LanguageSettings` |
-| `Logging/` | `LogExporter`, `ErrorLogParser`, log writer internals |
+| `Logging/` | `LogExporter`, `ErrorLogParser`, log writer internals, crash reporting: `CrashTrail` (breadcrumb file, opened by `UseMyToolkit` unless `options.CrashTrail = false`), `CrashReport`, `MiniDumpReader` |
+| `Diagnostics/`, `Platforms/*/` | `AppIdentity` (app name, `{APPNAME}_*` environment variables), `Experiments` (`{APPNAME}_EXPERIMENT` switches, Windows); `AppExitReporter` (why the previous process died: Android exit reasons, Windows crash event + dump + crash report) and `AndroidMemoryMonitor`/`WindowsMemoryMonitor`, called by the app |
 | `Text/` | `ByteSize`, `TextFolding`, `ArabicScriptFold`, `KurdishTransliterator` |
 
 ### Key base classes
@@ -61,7 +63,7 @@ dotnet test ..\..\ZagrosTune\tests\ZagrosTune.Tests\ZagrosTune.Tests.csproj -p:U
 
 ### Error pipeline
 
-Any exception → `ErrorHandler.HandleAsync()`: logged in full (errors.log), then a brief toast with a **Details** action that opens `ErrorReportPage` (type, message, stack, inner chain, copy button). `AppException` carries a user-facing message. `IErrorTextProvider` supplies every localized string; the toolkit renders nothing hardcoded.
+Any exception → `ErrorHandler.HandleAsync()`: logged in full (errors.log), then a brief toast with a **Details** action that opens `ErrorReportPage` (type, message, stack, inner chain, copy button). `AppException` carries a user-facing message. `IErrorTextProvider` supplies every localized string; the toolkit renders nothing hardcoded. Without `o.UseErrorText<T>()` the default `LocalizedErrorTextProvider` reads the `Toolkit_Error_*` keys from the app's strings (UseMyToolkit fails at startup if one is missing).
 
 ### Services design rules
 

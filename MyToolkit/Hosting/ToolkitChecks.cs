@@ -103,6 +103,16 @@ public static class ToolkitChecks
         }
     }
 
+    /// <summary>The default error text provider reads these keys from the app's strings; each must have a text there.</summary>
+    public static void ErrorTextKeys(List<string> problems, Func<string, bool> hasString, IEnumerable<string> keys)
+    {
+        foreach (var key in keys)
+        {
+            if (!hasString(key))
+                problems.Add($"String '{key}' is missing from options.Strings (the neutral .resx). The default error text reads it; add it, or call o.UseErrorText<T>() with the app's own provider.");
+        }
+    }
+
     public static void Required(List<string> problems, Func<Type, int> registrations, Type type, string hint)
     {
         if (registrations(type) == 0)

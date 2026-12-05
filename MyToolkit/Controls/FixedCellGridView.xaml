@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MyToolkit.Controls.FixedCellGridView">
+
+    <!-- Left-packed like a wrapping flow: the block is exactly as wide as the whole columns that fit, so slack stays at the right. -->
+    <CollectionView x:Name="Cells" HorizontalOptions="Start" Margin="16,0,0,0" SelectionMode="None">
+        <CollectionView.ItemsLayout>
+            <GridItemsLayout x:Name="Columns" Orientation="Vertical" Span="1" />
+        </CollectionView.ItemsLayout>
+        <CollectionView.Header>
+            <BoxView HeightRequest="12" Color="Transparent" />
+        </CollectionView.Header>
+        <CollectionView.Footer>
+            <BoxView HeightRequest="24" Color="Transparent" />
+        </CollectionView.Footer>
+    </CollectionView>
+
+</ContentView>
