@@ -16,7 +16,7 @@
 		<PackageId>Haval.MyToolkit</PackageId>
 		<Version>1.6.1</Version>
 		<Authors>Haval</Authors>
-		<Description>Shared MAUI base layer — ViewModels, navigation, HTTP/auth pipeline, error handling, popups.</Description>
+		<Description>Opinionated MAUI base layer for new apps — ViewModels, navigation, popups, controls, error handling, logging, theme, storage.</Description>
 		<PackageTags>maui;mvvm;toolkit</PackageTags>
 		<!-- Without these, a published package links to no repo at all and only shows up under the
 		     account-level Packages tab, not this repo's own sidebar. -->

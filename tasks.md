@@ -1,5 +1,7 @@
 # tasks.md — MyToolkit shared library
 
+> **HISTORICAL (2026-12):** written when KurdishConnect and SyriaBet were the consumers. Both are abandoned and their code was removed from MyToolkit (tag `pre-cleanup` keeps it). The only living consumer is ZagrosTune; see `MyToolkit/CLAUDE.md` for the current shape.
+
 - **Version:** 2.0 (best-of-both: KurdishConnect + SyriaBet)
 - **Status:** ✅ COMPLETE — TASK-01 ✅, TASK-02 ✅, TASK-03 ✅, TASK-04 ✅, TASK-05 ✅, TASK-06 ✅, TASK-07 ✅, TASK-08 ✅, TASK-09 ✅, TASK-10 ✅, TASK-11 ✅, TASK-12 ✅
 - **Based on:** architecture.md v3.0 — §8 migration sequence

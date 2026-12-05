@@ -1,5 +1,7 @@
 # architecture.md — MyToolkit (shared MAUI library)
 
+> **HISTORICAL (2026-12):** written when KurdishConnect and SyriaBet were the consumers. Both are abandoned and their code was removed from MyToolkit (tag `pre-cleanup` keeps it). The only living consumer is ZagrosTune; see `MyToolkit/CLAUDE.md` for the current shape.
+
 - **Version:** 3.0 (best-of-both: KurdishConnect + SyriaBet)
 - **Status:** DRAFT (awaiting approval)
 - **Based on:** owner brief + reuse rules in `~/.claude/CLAUDE.md` + explorer inventory of both apps

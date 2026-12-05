@@ -4,23 +4,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this project is
 
-**MyToolkit** is a shared MAUI class library consumed by sibling apps (`KurdishConnect`, `SyriaBet.Mobile`, `SyriaBet.Admin`) via `<ProjectReference>`. It contains reusable base classes, services, and controls — no app-specific business logic, no authentication/current-user coupling, no hardcoded UI strings.
+**MyToolkit** is an opinionated MAUI base library: the starting point for future apps. A new app should get navigation, popups, controls, error handling, logging, theme and storage from here instead of rebuilding them. It is not a menu of optional helpers — everything in it is meant to be used by the app that references it, and nothing stays in it that no app uses.
 
-Target frameworks: `net11.0-android`, `net11.0-ios`, `net11.0-maccatalyst`, `net11.0-windows10.0.19041.0`, and a platform-free `net11.0` (no MAUI): it compiles only the files listed in `PlatformFree.props` (each needs no MAUI type), so a plain `net11.0` project such as ZagrosTune.Core can use them and be unit-tested. A new file is MAUI-only until it is added to that list; `AppLogger`, `ServiceHelper` and `AppVersionSource` work in both (their MAUI parts sit under `#if MAUI_PLATFORM` / `AppLogger.Maui.cs`; a test double derives from `AppLogger` through its protected constructor, and the platform-free `ServiceHelper` is given its container with `ServiceHelper.Use`). One package, one id: the `net11.0` build is just another target of `Haval.MyToolkit`.
+The only living consumer is `ZagrosTune` (`../../ZagrosTune`), via `<ProjectReference>` while developing. KurdishConnect and SyriaBet are abandoned; their code was removed (recoverable from the `pre-cleanup` tag). No app-specific business logic, no authentication/current-user coupling, no hardcoded UI strings.
+
+The refactor toward a single `UseMyToolkit(...)` entry point with startup validation, and the move of generic ZagrosTune pieces into this library, is tracked in ZagrosTune's plan; until a piece lands, this file describes what exists.
+
+Target frameworks: `net11.0-android`, `net11.0-ios`, `net11.0-maccatalyst` (to be dropped), `net11.0-windows10.0.19041.0`, and a platform-free `net11.0` (no MAUI): it compiles only the files listed in `PlatformFree.props` (each needs no MAUI type), so a plain `net11.0` project such as ZagrosTune.Core can use them and be unit-tested. A new file is MAUI-only until it is added to that list; `AppLogger`, `ServiceHelper` and `AppVersionSource` work in both (their MAUI parts sit under `#if MAUI_PLATFORM` / `AppLogger.Maui.cs`; a test double derives from `AppLogger` through its protected constructor, and the platform-free `ServiceHelper` is given its container with `ServiceHelper.Use`). One package, one id: the `net11.0` build is just another target of `Haval.MyToolkit`.
 
 ## Build commands
 
-Build the library (from the repo root or any consuming app):
-```
-dotnet build MyToolkit.csproj
-```
+Build the library: `dotnet build MyToolkit.csproj` (all targets). There is no test project here: validation is building and running ZagrosTune. Everything in the platform-free `net11.0` build is unit-tested through ZagrosTune's test project (ZagrosTune.Core references this library).
 
-There is no solution file in this directory. The library is built as part of each consuming app's solution. To verify changes compile cleanly, build a consuming app:
+Build ZagrosTune against this source (never publish or pack the library unless asked):
 ```
-dotnet build <consuming-app>.sln
+dotnet build ..\..\ZagrosTune\src\ZagrosTune\ZagrosTune.csproj -f net11.0-android -p:UseMyToolkitProjectReference=true
+dotnet test ..\..\ZagrosTune\tests\ZagrosTune.Tests\ZagrosTune.Tests.csproj -p:UseMyToolkitProjectReference=true
 ```
-
-There are no tests in this library — validation is done by building and running consuming apps. Exception: everything in the platform-free `net11.0` build is unit-tested through ZagrosTune's test project (ZagrosTune.Core references this library).
 
 ## Architecture
 
@@ -28,63 +28,58 @@ There are no tests in this library — validation is done by building and runnin
 
 | Folder | Purpose |
 |--------|---------|
-| `ViewModels/` | MVVM base classes (`ToolkitViewModel`, `PaginatedListViewModel<T>`) |
+| `ViewModels/` | MVVM base (`ToolkitViewModel`, `ILifecycleAware`, `ErrorReportViewModel`) |
 | `Views/` | Page base (`ToolkitPage`) and shared screens (`ErrorReportPage`) |
-| `Services/Errors/` | Exception types + `ErrorHandler` (central exception sink) |
-| `Services/Navigation/` | `Navigator` — re-entrancy-guarded Shell nav wrapper; `TransientPageNavigation` — builds/pushes transient detail pages and disposes their VMs once popped (call `TransientPageNavigation.ReleasePopped` from `Shell.OnNavigated`) (1.3.0) |
-| `Services/Net/` | `ApiService` — JWT-authenticated HTTP client wrapper; `INetworkStatus`/`NetworkStatus` — online/unmetered over `Connectivity`, fail-open/fail-closed respectively (1.3.0) |
-| `Services/Popups/` | `IPopupPresenter` / `PopupPresenter` — all modal dialogs |
-| `Services/Time/` | `TimeAgo` — relative-time formatting |
-| `Storage/` | `SqliteBackup` (zip of a consistent `VACUUM INTO` snapshot + settings + manifest; staged swap at launch with WAL checkpoint, retries, size caps and a kept previous database), `SqliteSchemaUpgrader` (`PRAGMA user_version` steps in one immediate transaction), `PreferenceSnapshot` + `IPreferenceStore` (explicit-key settings export/import; `MauiPreferenceStore` is the platform one). Driver-agnostic ADO.NET: the app hands out the SQLite connections, so the library depends on no SQLite package. Platform-free except `MauiPreferenceStore`; unit-tested by ZagrosTune, which links the sources |
-| `Services/Concurrency/` | `OrderedTaskQueue` (actor mailbox: one message at a time, in order), `BackgroundTaskTracker` (owned fire-and-forget work, cancelled and awaited on dispose), `SingleFlight<T>` (coalesces concurrent work per key) — platform-free (1.3.0) |
-| `Collections/` | `LeastRecentlyUsedTracker` (O(1) recency order), `LeastRecentlyUsedCache<T>` (size-capped LRU dictionary) — not thread-safe by design (1.3.0) |
-| `Services/` (root) | `ServiceHelper` (locator), `AppLogger` (rolling file log) |
-| `Controls/` | Reusable controls: `CardView`, `IconButton`, `PillButton`, `FilterChip`, `SettingsRow`, `EdgeFade`, `DetailHeader` + `DetailTopBar` — themed through `ThemeColors`, so an app supplies `{Token}Light`/`{Token}Dark` colour resources (Material 3 roles) and the controls follow them |
-| `Controls/` detail pages | `DetailHeader` (list header: hero, title, subtitle link, caption, footer slot) and `DetailTopBar` (floating back button + slim bar that fades in on scroll, set `ScrollSource`) share one `DetailHeaderStyle`: `Hero`, `CollapsingHero`, `LargeTitle`, `PaletteHero`. `CoverFit` picks how the cover sits: `Fill` (full-bleed, default), `Square` (centred square, sharp on tablets) or `Fit` (whole cover) |
-| `Theme/` | `ThemeColors` (palette token lookup), `Motion` (shared durations/curves, honours Android's "Remove animations"), `Breakpoints` (`Wide` = 840 dip, width not orientation) |
-| `Services/Toasts/`, `Platforms/*/` | `AppToast` — swipe-dismissable `AndroidSnackbar` (host in the top modal window; apps may set `AnchorResolver`) and `WindowsBanner` |
-| `Logging/` | `LogExporter` (+ `LogExporterOptions`) packs errors.log and rolling logs for sharing; `ErrorLogParser` reads errors.log blocks |
+| `Services/Errors/` | `AppException` + `ErrorHandler` (central exception sink: log, toast with Details, report page), `IErrorTextProvider`, `IErrorToastPresenter`, `IErrorPageTheme` |
+| `Services/Navigation/` | `Navigator` — re-entrancy-guarded Shell nav wrapper; `TransientPageNavigation` — builds/pushes transient detail pages and disposes their VMs once popped (call `TransientPageNavigation.ReleasePopped` from `Shell.OnNavigated`) |
+| `Services/Net/` | `INetworkStatus`/`NetworkStatus` — online/unmetered over `Connectivity`, fail-open/fail-closed respectively |
+| `Services/Popups/` | `IPopupPresenter` / `PopupPresenter` — all modal dialogs; `PopupTheme`/`PopupPalette` |
+| `Services/Toasts/`, `Platforms/*/` | `AppToast` — swipe-dismissable `AndroidSnackbar` and `WindowsBanner` |
+| `Services/Concurrency/` | `OrderedTaskQueue` (actor mailbox), `BackgroundTaskTracker` (owned fire-and-forget work), `SingleFlight<T>` (coalesces concurrent work per key) — platform-free |
+| `Services/` (root) | `ServiceHelper` (locator), `AppLogger` (rolling file log), `AppRestarter`, `LinkShare`, `Haptics`, `KeyboardDismiss`, `AppVersionSource` |
+| `Storage/` | `SqliteBackup`, `SqliteSchemaUpgrader` (`PRAGMA user_version` steps), `PreferenceSnapshot` + `IPreferenceStore`, `ImageDiskCache` — driver-agnostic ADO.NET, platform-free except `MauiPreferenceStore` |
+| `Collections/` | `LeastRecentlyUsedTracker`, `LeastRecentlyUsedCache<T>` — not thread-safe by design |
+| `Controls/` | Reusable controls (`IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `EdgeFade`, `DetailHeader` + `DetailTopBar`, `SkeletonBlock`, `BarChartView`, `EmptyStateView`, `MasterDetailView`, …) themed through `ThemeColors`: the app supplies `{Token}Light`/`{Token}Dark` colour resources (Material 3 roles) and the controls follow them |
+| `Controls/Sheets/` | Bottom sheets: choice, toggle, options, chip; `SheetPresenterExtensions` (`ChooseAsync`, `ToggleAsync`, `PickActionAsync`, `RunActionAsync`) |
+| `Behaviors/` | Drag-to-dismiss (`DragToDismissBehavior`, `DragLayer`, `DragDismissRules`) |
+| `Theme/` | `ThemeColors`, `Motion` (honours Android's "Remove animations"), `Breakpoints` (`Wide` = 840 dip, width not orientation), `Direction`, `UiThread` |
+| `Localization/` | `Localizer`, `{loc:Localize}`, `LanguageCatalog`, `LanguageSettings` |
+| `Logging/` | `LogExporter`, `ErrorLogParser`, log writer internals |
+| `Text/` | `ByteSize`, `TextFolding`, `ArabicScriptFold`, `KurdishTransliterator` |
 
 ### Key base classes
 
 **`ToolkitViewModel`** (`ViewModels/ToolkitViewModel.cs`)
 - `ObservableObject` base with `IsBusy`, `ErrorMessage`, `HasError`, `IsNotBusy`
 - `RunSafeAsync()` — guarded async execution; routes failures to `ErrorHandler`
-- Intentionally carries **no** auth or current-user state — apps subclass and add their own
-
-**`PaginatedListViewModel<TItem>`** (`ViewModels/PaginatedListViewModel.cs`)
-- Cursor-based pagination; override `FetchPageAsync()` to adapt app-specific DTOs
-- `Items` ObservableCollection, `LoadAsync()` / `LoadMoreAsync()` lifecycle
+- Carries **no** auth or current-user state — apps subclass and add their own
 
 **`ToolkitPage`** (`Views/ToolkitPage.cs`)
-- `ContentPage` base that wires navigation lifecycle to bound `ILifecycleAware` VM
-- Handles: iOS safe-area, Android edge-to-edge keyboard insets (Android 15/16 blank-space fix), bottom nav-bar inset
-- `DisposeViewModelOnPop` (default `true`) — transient detail pages dispose VM on back; tab-root pages set it to `false`
+- `ContentPage` base that wires navigation lifecycle to the bound `ILifecycleAware` VM
+- Handles iOS safe-area, Android edge-to-edge keyboard insets, bottom nav-bar inset
+- `DisposeViewModelOnPop` (default `true`) — transient detail pages dispose their VM on back; tab-root pages set it to `false`
 
 ### Error pipeline
 
-`AppException` / `ApiException` → `ErrorHandler.HandleAsync()` → **Minor** (log only) or **Important** (log + open `ErrorReportPage` modal).
-
-`ApiException` captures the full backend error envelope (`StatusCode`, `ServerCode`, `ServerTraceId`, `ServerStackTrace`). `IErrorTextProvider` supplies all localized strings for the error UI — the toolkit renders nothing hardcoded.
+Any exception → `ErrorHandler.HandleAsync()`: logged in full (errors.log), then a brief toast with a **Details** action that opens `ErrorReportPage` (type, message, stack, inner chain, copy button). `AppException` carries a user-facing message. `IErrorTextProvider` supplies every localized string; the toolkit renders nothing hardcoded.
 
 ### Services design rules
 
-- **`Navigator`** — always use this, never call `Shell.Current.GoToAsync()` directly. It is re-entrancy-guarded, UI-thread-safe, and never throws.
-- **`ApiService`** — configured per-app via `ApiClientOptions` singleton (token keys, refresh endpoint, auth-skip prefixes, JSON options). Handles 401 → refresh → retry transparently.
-- **`IPopupPresenter`** — single entry point for every dialog type (toast, alert, confirm, form, option sheet). Registered as a singleton; no manual UXDivers wiring.
-- **`AppLogger`** — rolling daily file at `{AppDataDirectory}/logs/app-yyyyMMdd.log`; thread-safe; never throws.
-- **`ServiceHelper.Get<T>()`** / **`ServiceHelper.GetSafe<T>()`** — last-resort locator when constructor DI is unavailable (e.g. inside static helpers).
+- **`Navigator`** — always use this, never call `Shell.Current.GoToAsync()` directly. Re-entrancy-guarded, UI-thread-safe, never throws (failures go to `AppLogger`).
+- **`IPopupPresenter`** — single entry point for every dialog type (toast, alert, confirm, form, option sheet). No manual UXDivers wiring.
+- **`AppLogger`** — size-rotated app log plus a persistent `errors.log`; thread-safe; never throws.
+- **`ServiceHelper.Get<T>()` / `GetSafe<T>()`** — last-resort locator when constructor DI is unavailable.
 
 ### What belongs here vs. in apps
 
-**Belongs here:** generic MVVM scaffolding, cross-platform UI plumbing (safe areas, keyboard insets), HTTP/error/navigation/popup infrastructure with no brand or auth coupling.
+**Belongs here:** generic MVVM scaffolding, cross-platform UI plumbing, error/navigation/popup/logging/storage infrastructure with no brand, domain or auth coupling.
 
-**Stays in consuming apps:** authentication, current-user model, business services, feature ViewModels/Pages, localized string resources, brand colors/styles.
+**Stays in apps:** authentication, current-user model, business services, feature ViewModels/Pages, localized string resources, brand colours/styles.
 
 ### Extending the toolkit
 
-When adding a new component:
-1. It must be **generic** — zero references to app-specific types, strings, or services.
-2. Any UI copy must go through an injected provider interface (see `IErrorTextProvider` as the pattern).
-3. Register any new services in the consuming app's `MauiProgram.cs`, not here.
+1. It must be **generic** — zero references to app-specific types, strings or services.
+2. Any UI copy goes through an injected provider interface (`IErrorTextProvider` is the pattern).
+3. It must be used by ZagrosTune (or a future living app); unused code does not stay.
 4. `ILifecycleAware` is the contract for VM navigation hooks; `ToolkitPage` calls it automatically.
+5. A file with no MAUI type goes into `PlatformFree.props`.

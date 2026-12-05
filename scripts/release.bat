@@ -16,9 +16,8 @@ if "%NEW_VERSION%"=="" (
 set SHARED_ROOT=%~dp0..
 set MYTOOLKIT_CSPROJ=%SHARED_ROOT%\MyToolkit\MyToolkit.csproj
 
-set KC_CSPROJ=%SHARED_ROOT%\..\Kurdish_Community\mobile\KurdishConnect\kurdish_maui.csproj
-set SB_MOBILE_CSPROJ=%SHARED_ROOT%\..\SyriaBet\frontend\SyriaBet.Mobile\SyriaBet.Mobile.csproj
-set SB_ADMIN_CSPROJ=%SHARED_ROOT%\..\SyriaBet\frontend\SyriaBet.Admin\SyriaBet.Admin.csproj
+set ZT_APP_CSPROJ=%SHARED_ROOT%\..\ZagrosTune\src\ZagrosTune\ZagrosTune.csproj
+set ZT_CORE_CSPROJ=%SHARED_ROOT%\..\ZagrosTune\src\ZagrosTune.Core\ZagrosTune.Core.csproj
 
 set LOCAL_FEED=C:\NuGet\test-packages
 
@@ -48,7 +47,7 @@ echo   %OLD_VERSION%  --^>  %NEW_VERSION%
 echo.
 
 :: ── 1. Bump version in MyToolkit.csproj ──────────────────────────────────────
-echo [1/5] Updating MyToolkit.csproj ...
+echo [1/4] Updating MyToolkit.csproj ...
 powershell -NoProfile -Command ^
   "$f = '%MYTOOLKIT_CSPROJ%';" ^
   "$c = Get-Content $f -Raw;" ^
@@ -57,40 +56,32 @@ powershell -NoProfile -Command ^
 if errorlevel 1 goto :error
 
 :: ── 2. Update PackageReference in consuming apps ──────────────────────────────
-echo [2/5] Updating KurdishConnect ...
+echo [2/4] Updating ZagrosTune ...
 powershell -NoProfile -Command ^
-  "$f = '%KC_CSPROJ%';" ^
+  "$f = '%ZT_APP_CSPROJ%';" ^
   "$c = Get-Content $f -Raw;" ^
   "$c = $c -replace 'Include=""Haval\.MyToolkit"" Version=""%OLD_VERSION%""', 'Include=""Haval.MyToolkit"" Version=""%NEW_VERSION%""';" ^
   "Set-Content $f $c -NoNewline"
 if errorlevel 1 goto :error
 
-echo [3/5] Updating SyriaBet.Mobile ...
+echo [3/4] Updating ZagrosTune.Core ...
 powershell -NoProfile -Command ^
-  "$f = '%SB_MOBILE_CSPROJ%';" ^
-  "$c = Get-Content $f -Raw;" ^
-  "$c = $c -replace 'Include=""Haval\.MyToolkit"" Version=""%OLD_VERSION%""', 'Include=""Haval.MyToolkit"" Version=""%NEW_VERSION%""';" ^
-  "Set-Content $f $c -NoNewline"
-if errorlevel 1 goto :error
-
-echo [4/5] Updating SyriaBet.Admin ...
-powershell -NoProfile -Command ^
-  "$f = '%SB_ADMIN_CSPROJ%';" ^
+  "$f = '%ZT_CORE_CSPROJ%';" ^
   "$c = Get-Content $f -Raw;" ^
   "$c = $c -replace 'Include=""Haval\.MyToolkit"" Version=""%OLD_VERSION%""', 'Include=""Haval.MyToolkit"" Version=""%NEW_VERSION%""';" ^
   "Set-Content $f $c -NoNewline"
 if errorlevel 1 goto :error
 
 :: ── 3. Pack ───────────────────────────────────────────────────────────────────
-echo [5/5] Packing ...
+echo [4/4] Packing ...
 dotnet pack "%MYTOOLKIT_CSPROJ%" -c Release -o "%LOCAL_FEED%"
 if errorlevel 1 goto :error
 
 echo.
 echo ── Release complete ──────────────────────────────────────────────────────
 echo   Package : %LOCAL_FEED%\Haval.MyToolkit.%NEW_VERSION%.nupkg
-echo   Apps    : update to this version is already written to all three csproj files.
-echo   Next    : run 'dotnet restore' in each app to pick up the new package.
+echo   Apps    : update to this version is already written to the ZagrosTune and ZagrosTune.Core csproj files.
+echo   Next    : run 'dotnet restore' in ZagrosTune to pick up the new package.
 echo.
 pause
 endlocal
