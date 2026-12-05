@@ -66,7 +66,7 @@
                     BackgroundColor="{Binding Theme.DetailBoxBackground}">
                 <ScrollView Padding="12" FlowDirection="LeftToRight">
                     <Label Text="{Binding DetailText}"
-                           FontFamily="ManropeRegular" FontSize="11"
+                           FontFamily="OpenSansRegular" FontSize="11"
                            TextColor="{Binding Theme.DetailTextColor}"
                            LineBreakMode="CharacterWrap" />
                 </ScrollView>

@@ -12,6 +12,7 @@
     <PlatformFreeSource Include="Controls\Sheets\SheetModels.cs" />
     <PlatformFreeSource Include="Controls\Sheets\SheetRowModel.cs" />
     <PlatformFreeSource Include="Controls\Sheets\ToggleSheetViewModel.cs" />
+    <PlatformFreeSource Include="Hosting\ToolkitChecks.cs" />
     <PlatformFreeSource Include="Localization\LanguageCatalog.cs" />
     <PlatformFreeSource Include="Localization\Localizer.cs" />
     <PlatformFreeSource Include="Logging\BreadcrumbBuffer.cs" />
@@ -19,9 +20,11 @@
     <PlatformFreeSource Include="Logging\ErrorLogParser.cs" />
     <PlatformFreeSource Include="Logging\ErrorRepeatGuard.cs" />
     <PlatformFreeSource Include="Logging\LogEntryFormatter.cs" />
+    <PlatformFreeSource Include="Logging\LogEvents.cs" />
     <PlatformFreeSource Include="Logging\LogSession.cs" />
     <PlatformFreeSource Include="Logging\LogWriter.cs" />
     <PlatformFreeSource Include="Logging\SizeRotatingFile.cs" />
+    <PlatformFreeSource Include="Services\AnnotatedRegistration.cs" />
     <PlatformFreeSource Include="Services\AppLogger.cs" />
     <PlatformFreeSource Include="Services\AppRestarter.cs" />
     <PlatformFreeSource Include="Services\AppVersionSource.cs" />

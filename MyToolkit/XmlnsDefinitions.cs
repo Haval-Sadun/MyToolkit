@@ -1,0 +1,8 @@
+[assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Controls")]
+[assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Controls.Sheets")]
+[assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Localization")]
+[assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Views")]
+[assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Behaviors")]
+[assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Converters")]
+[assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.ViewModels")]
+[assembly: Microsoft.Maui.Controls.XmlnsPrefix("http://schemas.haval.dev/mytoolkit", "tk")]

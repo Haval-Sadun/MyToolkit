@@ -40,6 +40,11 @@
 		<PackageReference Include="UXDivers.Popups.Maui" Version="0.9.4" />
 	</ItemGroup>
 
+	<!-- The fonts every app gets: registered by UseMyToolkit through AddEmbeddedResourceFont. -->
+	<ItemGroup Condition="'$(TargetFramework)' != 'net11.0'">
+		<EmbeddedResource Include="Fonts\*.ttf" LogicalName="MyToolkit.Fonts.%(Filename)%(Extension)" />
+	</ItemGroup>
+
 	<!-- The files the platform-free (net11.0) build compiles. -->
 	<Import Project="PlatformFree.props" />
 

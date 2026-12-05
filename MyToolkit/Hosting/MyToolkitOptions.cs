@@ -1,0 +1,72 @@
+using System.Reflection;
+using System.Resources;
+using MyToolkit.Logging;
+using MyToolkit.Services.Errors;
+using MyToolkit.Services.Popups;
+
+namespace MyToolkit.Hosting;
+
+/// <summary>What an app tells <c>UseMyToolkit</c>. Required members are checked at startup; everything else has a default.</summary>
+public sealed class MyToolkitOptions
+{
+    /// <summary>Required. Names the app in log exports and diagnostics.</summary>
+    public string? AppName { get; set; }
+
+    /// <summary>Required. The app's localized strings.</summary>
+    public ResourceManager? Strings { get; set; }
+
+    /// <summary>Optional second string table that takes precedence while set (a language the culture lookup cannot reach).</summary>
+    public ResourceManager? StringsVariant { get; set; }
+
+    /// <summary>Required. Which of the app's colour resources play each popup role.</summary>
+    public PopupPalette? Popups { get; set; }
+
+    /// <summary>Required, at least one. Assemblies whose [Singleton]/[Transient] classes are registered; MyToolkit's own is always added.</summary>
+    public IList<Assembly> ServiceAssemblies { get; } = new List<Assembly>();
+
+    /// <summary>Overrides the version shown in logs (the platform value can be stale).</summary>
+    public Func<string?>? Version { get; set; }
+
+    /// <summary>Log export settings; defaults to the app name with no extra tags or files.</summary>
+    public LogExporterOptions? LogExport { get; set; }
+
+    /// <summary>Removes the native inner underline or border of an Entry (the app frames its own).</summary>
+    public bool FlatEntries { get; set; } = true;
+
+    /// <summary>A tap on the tab already showing pops it to its root (Android here; the Windows handler still lives in the app).</summary>
+    public bool PopToRootOnTabReselect { get; set; } = true;
+
+    /// <summary>Logs and flushes unhandled exceptions before the process goes down.</summary>
+    public bool HookUnhandledExceptions { get; set; } = true;
+
+    /// <summary>Palette tokens that must exist as {Token}Light and {Token}Dark; apps may add their own.</summary>
+    public IList<string> ColorTokens { get; } = new List<string>(ToolkitChecks.RequiredColorTokens);
+
+    /// <summary>The app's own checks, run with the toolkit's; add a message per problem.</summary>
+    public Action<List<string>>? Validate { get; set; }
+
+    public ToolkitAndroidOptions Android { get; } = new();
+
+    internal Type? ErrorTextType { get; private set; }
+
+    internal Type? ErrorToastType { get; private set; }
+
+    internal Type? ErrorPageThemeType { get; private set; }
+
+    /// <summary>Required: the app's localized error copy.</summary>
+    public void UseErrorText<T>() where T : class, IErrorTextProvider => ErrorTextType = typeof(T);
+
+    /// <summary>Replaces the default toast (swipe-dismissable, with a Details action).</summary>
+    public void UseErrorToast<T>() where T : class, IErrorToastPresenter => ErrorToastType = typeof(T);
+
+    /// <summary>Replaces the default error page colours (resource dictionary keys).</summary>
+    public void UseErrorPageTheme<T>() where T : class, IErrorPageTheme => ErrorPageThemeType = typeof(T);
+}
+
+public sealed class ToolkitAndroidOptions
+{
+#if ANDROID
+    /// <summary>The native view a toast sits above (a mini player), or null for none.</summary>
+    public Func<Page, global::Android.Views.View?>? SnackbarAnchor { get; set; }
+#endif
+}
