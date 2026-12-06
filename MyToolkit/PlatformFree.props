@@ -53,6 +53,11 @@
     <PlatformFreeSource Include="Services\IMemoryReleasable.cs" />
     <PlatformFreeSource Include="Services\KeyboardDismiss.cs" />
     <PlatformFreeSource Include="Services\Net\INetworkStatus.cs" />
+    <PlatformFreeSource Include="Services\Net\Ipv4FirstConnector.cs" />
+    <PlatformFreeSource Include="Services\Net\QuicHealth.cs" />
+    <PlatformFreeSource Include="Services\Net\ResilientHttp.cs" />
+    <PlatformFreeSource Include="Services\Net\ResilientHttpHandler.cs" />
+    <PlatformFreeSource Include="Services\Net\ResilientHttpOptions.cs" />
     <PlatformFreeSource Include="Services\Popups\PopupPalette.cs" />
     <PlatformFreeSource Include="Services\ServiceHelper.cs" />
     <PlatformFreeSource Include="Storage\ImageDiskCache.cs" />

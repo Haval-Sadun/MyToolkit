@@ -33,7 +33,7 @@ dotnet test ..\..\ZagrosTune\tests\ZagrosTune.Tests\ZagrosTune.Tests.csproj -p:U
 | `Views/` | Page base (`ToolkitPage`) and shared screens (`ErrorReportPage`) |
 | `Services/Errors/` | `AppException` + `ErrorHandler` (central exception sink: log, toast with Details, report page), `IErrorTextProvider`, `IErrorToastPresenter`, `IErrorPageTheme` |
 | `Services/Navigation/` | `Navigator` — re-entrancy-guarded Shell nav wrapper; `TransientPageNavigation` — builds/pushes transient detail pages and disposes their VMs once popped (call `TransientPageNavigation.ReleasePopped` from `Shell.OnNavigated`); `MainShell` — the main window's Shell (safe with a second window open, unlike `Shell.Current`) |
-| `Services/Net/` | `INetworkStatus`/`NetworkStatus` — online/unmetered over `Connectivity`, fail-open/fail-closed respectively |
+| `Services/Net/` | `INetworkStatus`/`NetworkStatus` — online/unmetered over `Connectivity`, fail-open/fail-closed respectively; `ResilientHttp` (client factory), `ResilientHttpHandler` (QUIC then TCP per site via `QuicHealth`, stale-connection retry), `Ipv4FirstConnector` — all platform-free |
 | `Services/Popups/` | `IPopupPresenter` / `PopupPresenter` — all modal dialogs; `PopupTheme`/`PopupPalette` |
 | `Services/Toasts/`, `Platforms/*/` | `AppToast` — swipe-dismissable `AndroidSnackbar` and `WindowsBanner` |
 | `Services/Concurrency/` | `OrderedTaskQueue` (actor mailbox), `BackgroundTaskTracker` (owned fire-and-forget work), `SingleFlight<T>` (coalesces concurrent work per key) — platform-free |

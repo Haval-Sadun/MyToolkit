@@ -192,6 +192,7 @@ The pure part is `ToolkitChecks` (platform-free, unit-tested); the default `Tool
 | Popups and toasts | `IPopupPresenter`, `PopupTheme`, `PopupPalette`, `AppToast`, bottom sheets (`ChooseAsync`, `ToggleAsync`, `PickActionAsync`, `RunActionAsync`) |
 | Controls | `IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `SettingsScaffold`, `DetailHeader`, `DetailTopBar`, `EmptyStateView`, `BarChartView`, `ProgressRing`, `PercentBar`, `SkeletonView`, `LazyView`, `FitRowLayout`, `FixedCellGridView`, `EdgeFade` |
 | Gestures | `SwipeArea` (see Swipe gestures), `SwipeGesture`, `SwipeRules`, `SwipeAnimator`, `PropertyChangeWait` |
+| Networking | `ResilientHttp.Create()` (an `HttpClient` with gzip, IPv4-first connect, QUIC with a TCP fallback per site, one retry on a stale pooled connection), `ResilientHttpOptions`, `ResilientHttpHandler`, `QuicHealth`, `INetworkStatus`. One client per concern (metadata, streaming, downloads). Pass `QuicTransport` where .NET has no QUIC (Android: a Cronet handler, kept in the app so the toolkit needs no Cronet package). |
 | Settings hub | `SettingsSection`, `SettingsHubViewModel`, `SettingsHubPage`, `SettingsSectionPage`, `SettingsSectionNavigator` |
 | Theme | `ToolkitColors`, `ToolkitStyles`, `ThemeColors`, `Motion`, `Breakpoints`, `AdaptiveGrid`, `Direction` |
 | Localization | `Localizer`, `{loc:Localize}`, `LanguageCatalog`, `LanguageSettings` |
@@ -247,6 +248,36 @@ Notes:
 - The vertical case stays in the page because it moves page-specific things. `PlayerPage` shows it: `VerticalMoved` moves its root, `VerticalReleased` decides minimize or open-queue with `SwipeRules.ShouldCommit`.
 - The control is built from reusable parts you can use alone: `SwipeGesture` (the state of one swipe, platform-free), `SwipeRules` (the numbers, pure), `SwipeAnimator` (slide out and in, snap back, reset), `PropertyChangeWait` (wait for a property with a timeout) and `SwipeGestureExtensions`.
 - References: `MiniPlayerView` (skip, dismiss when idle) and `PlayerPage` (skip plus the vertical drag) in ZagrosTune; tests in `SwipeGestureTests`, `SwipeRulesTests` and `PropertyChangeWaitTests`.
+
+## Networking
+
+`ResilientHttp.Create()` returns an `HttpClient` that copes with the networks real users have. Build one client per concern (metadata, streaming, downloads) so they do not share connections; the factory makes that cheap.
+
+```csharp
+var client = ResilientHttp.Create(timeout: TimeSpan.FromSeconds(20));                       // defaults
+var media = ResilientHttp.Create(options: new ResilientHttpOptions
+{
+    UseQuic = () => Preferences.Default.Get("useQuic", true),                              // read on every request
+    QuicTransport = new MyCronetHandler(),                                                 // Android only, see below
+    OnQuicRescue = () => ShowBlockedTcpHint(),
+});
+```
+
+What every client does:
+- **gzip and healthy pooling.** Idle connections retire after 30 s and live at most 10 min, so a stale one is rarely reused and DNS is re-resolved now and then.
+- **IPv4 first.** Many VPNs advertise an IPv6 route that drops packets; `Ipv4FirstConnector` tries IPv4, then IPv6, and does not look up a host that failed to resolve again for a minute.
+- **QUIC, then TCP.** An https GET without a body goes over HTTP/3 first and falls back to TCP; some company VPNs reset TCP but let QUIC through. The verdict is kept per site (`QuicHealth`, last two host labels), so one site without HTTP/3 never switches QUIC off for the others. A site QUIC has answered gets 8 s, an unknown one 3 s (the first request to a site without HTTP/3 pays that wait once), and a refusing site goes straight to TCP for 10 min.
+- **Stale connection retry.** A pooled connection the server had closed is retried once on a fresh one, for requests that can be sent again (no body, bytes or JSON).
+
+| Option | Does |
+|---|---|
+| `UseQuic` | Off sends TCP first and tries QUIC only when TCP fails. |
+| `QuicTransport` | Carries HTTP/3 where .NET has no QUIC (Android). The app owns and may share it. The toolkit ships no Cronet binding, so an app that wants HTTP/3 on Android brings its own handler. |
+| `ShouldTryQuic` | Narrows which requests may try QUIC (all https GETs by default). |
+| `OnQuicRescue` | QUIC got through after TCP failed while `UseQuic` was off: tell the user their network blocks TCP. |
+| `Log`, `Health`, `QuicTimeout`, `ProbeTimeout`, `BlockFor` | Logging (default: `AppLogger` if the app has one), the shared per-site state, and the timings above. |
+
+All of it is platform-free and unit-tested without a network (fake handlers, injected clock). `INetworkStatus` (online, unmetered) lives beside it.
 
 ## Platform notes
 
