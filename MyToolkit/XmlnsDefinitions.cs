@@ -1,5 +1,6 @@
 [assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Controls")]
 [assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Controls.Sheets")]
+[assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Gestures")]
 [assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Localization")]
 [assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Views")]
 [assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Behaviors")]

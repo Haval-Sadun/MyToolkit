@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MyToolkit.Gestures.SwipeHint"
+             IsVisible="False" InputTransparent="True" Opacity="0" VerticalOptions="Center">
+
+    <!-- The glyph that fades in on the edge a view is dragged away from; it takes no touches. -->
+    <Border x:Name="Chip" StrokeThickness="0">
+        <Border.StrokeShape>
+            <RoundRectangle CornerRadius="24" />
+        </Border.StrokeShape>
+        <Label x:Name="Glyph" FontFamily="MaterialIcons" FontSize="26" HorizontalOptions="Center" VerticalOptions="Center" />
+    </Border>
+</ContentView>
