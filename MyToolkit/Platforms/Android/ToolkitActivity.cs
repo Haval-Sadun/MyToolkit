@@ -1,5 +1,6 @@
 using Android.OS;
 using Android.Views;
+using MyToolkit.Controls;
 
 namespace MyToolkit.Platforms.Android;
 
@@ -15,6 +16,10 @@ public abstract class ToolkitActivity : MauiAppCompatActivity
 
     public override bool DispatchTouchEvent(MotionEvent? e)
     {
+        // A press outside an open Bubble closes it; the touch itself carries on to its target.
+        if (e is not null)
+            Bubble.OnTouch(e);
+
         // The router also notes where each touch went down, for the edge back gesture.
         if (e is not null && SegmentSwipeRouter.Handle(this, e, cancel => base.DispatchTouchEvent(cancel)))
             return true;

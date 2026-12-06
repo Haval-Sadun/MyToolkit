@@ -193,6 +193,13 @@ The pure part is `ToolkitChecks` (platform-free, unit-tested); the default `Tool
 | Controls | `IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `SettingsScaffold`, `DetailHeader`, `DetailTopBar`, `EmptyStateView`, `BarChartView`, `ProgressRing`, `PercentBar`, `SkeletonView`, `LazyView`, `FitRowLayout`, `FixedCellGridView`, `EdgeFade` |
 | Gestures | `SwipeArea` (see Swipe gestures), `SwipeGesture`, `SwipeRules`, `SwipeAnimator`, `PropertyChangeWait` |
 | Networking | `ResilientHttp.Create()` (an `HttpClient` with gzip, IPv4-first connect, QUIC with a TCP fallback per site, one retry on a stale pooled connection), `ResilientHttpOptions`, `ResilientHttpHandler`, `QuicHealth`, `INetworkStatus`. One client per concern (metadata, streaming, downloads). Pass `QuicTransport` where .NET has no QUIC (Android: a Cronet handler, kept in the app so the toolkit needs no Cronet package). |
+| Networking extras | `LoopbackServer` (a loopback HTTP server on a free port), `HttpByteRange` (token path, `Range` parsing, 206 headers, ranged copy) |
+| Device transfer | `BeamProtocol` (tag, link scheme, port, code length), `BeamSender`, `BeamReceiver`, `BeamLink`: a file between two devices on one network, unlocked by a code (AES-GCM, PBKDF2); an app only receives beams of its own tag |
+| QR | `QrImage.Png(text)`, `IQrScanner` / `NoQrScanner` (the scanner itself stays in the app: camera code needs platform packages) |
+| Updates | `UpdateService` (GitHub releases, resumable download, install), `GithubReleaseChecker`, `ResumableDownloader`, `AppUpdate` |
+| Bubbles and marks | `Bubble` (a `BubbleView` with a tail shown over any control: `Bubble.Toggle(anchor)`, template via `Bubble.Template`), `MarkTrack` (marks on a slider-like track), `ShareToStarConverter` |
+| Disk cache | `DiskFileCache` (size-capped LRU file cache with retained entries and a writer for partial downloads) |
+| Text catalogs | `EnglishTextCatalog` (English message to resource key), `LogAreaFilter` (diagnostics area chips) |
 | Settings hub | `SettingsSection`, `SettingsHubViewModel`, `SettingsHubPage`, `SettingsSectionPage`, `SettingsSectionNavigator` |
 | Theme | `ToolkitColors`, `ToolkitStyles`, `ThemeColors`, `Motion`, `Breakpoints`, `AdaptiveGrid`, `Direction` |
 | Localization | `Localizer`, `{loc:Localize}`, `LanguageCatalog`, `LanguageSettings` |

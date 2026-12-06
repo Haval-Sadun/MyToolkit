@@ -8,6 +8,7 @@
     <PlatformFreeSource Include="Collections\LeastRecentlyUsedTracker.cs" />
     <PlatformFreeSource Include="Collections\WeakList.cs" />
     <PlatformFreeSource Include="Controls\BarChartItem.cs" />
+    <PlatformFreeSource Include="Controls\MarkLayout.cs" />
     <PlatformFreeSource Include="Controls\EdgeSwipeGuard.cs" />
     <PlatformFreeSource Include="Controls\MasterDetail\PaneSelection.cs" />
     <PlatformFreeSource Include="Controls\Sheets\ChoiceSheetViewModel.cs" />
@@ -22,6 +23,7 @@
     <PlatformFreeSource Include="Gestures\SwipeGesture.cs" />
     <PlatformFreeSource Include="Gestures\SwipeRules.cs" />
     <PlatformFreeSource Include="Hosting\ToolkitChecks.cs" />
+    <PlatformFreeSource Include="Localization\EnglishTextCatalog.cs" />
     <PlatformFreeSource Include="Localization\LanguageCatalog.cs" />
     <PlatformFreeSource Include="Localization\Localizer.cs" />
     <PlatformFreeSource Include="Logging\BreadcrumbBuffer.cs" />
@@ -30,6 +32,7 @@
     <PlatformFreeSource Include="Logging\ErrorLogFile.cs" />
     <PlatformFreeSource Include="Logging\ErrorLogParser.cs" />
     <PlatformFreeSource Include="Logging\ErrorRepeatGuard.cs" />
+    <PlatformFreeSource Include="Logging\LogAreaFilter.cs" />
     <PlatformFreeSource Include="Logging\LogEntryFormatter.cs" />
     <PlatformFreeSource Include="Logging\LogEvents.cs" />
     <PlatformFreeSource Include="Logging\LogSession.cs" />
@@ -42,6 +45,7 @@
     <PlatformFreeSource Include="Services\AppLogger.cs" />
     <PlatformFreeSource Include="Services\AppRestarter.cs" />
     <PlatformFreeSource Include="Services\AppVersionSource.cs" />
+    <PlatformFreeSource Include="Services\Beam\Beam.cs" />
     <PlatformFreeSource Include="Services\Concurrency\BackgroundTaskTracker.cs" />
     <PlatformFreeSource Include="Services\Concurrency\CancellableLoad.cs" />
     <PlatformFreeSource Include="Services\Concurrency\OrderedTaskQueue.cs" />
@@ -52,14 +56,22 @@
     <PlatformFreeSource Include="Services\Errors\LocalizedErrorTextProvider.cs" />
     <PlatformFreeSource Include="Services\IMemoryReleasable.cs" />
     <PlatformFreeSource Include="Services\KeyboardDismiss.cs" />
+    <PlatformFreeSource Include="Services\Net\HttpByteRange.cs" />
     <PlatformFreeSource Include="Services\Net\INetworkStatus.cs" />
     <PlatformFreeSource Include="Services\Net\Ipv4FirstConnector.cs" />
+    <PlatformFreeSource Include="Services\Net\LoopbackServer.cs" />
     <PlatformFreeSource Include="Services\Net\QuicHealth.cs" />
     <PlatformFreeSource Include="Services\Net\ResilientHttp.cs" />
     <PlatformFreeSource Include="Services\Net\ResilientHttpHandler.cs" />
     <PlatformFreeSource Include="Services\Net\ResilientHttpOptions.cs" />
     <PlatformFreeSource Include="Services\Popups\PopupPalette.cs" />
+    <PlatformFreeSource Include="Services\Qr\IQrScanner.cs" />
+    <PlatformFreeSource Include="Services\Qr\QrImage.cs" />
     <PlatformFreeSource Include="Services\ServiceHelper.cs" />
+    <PlatformFreeSource Include="Services\Updates\AppUpdate.cs" />
+    <PlatformFreeSource Include="Services\Updates\GithubReleaseChecker.cs" />
+    <PlatformFreeSource Include="Services\Updates\ResumableDownloader.cs" />
+    <PlatformFreeSource Include="Storage\DiskFileCache.cs" />
     <PlatformFreeSource Include="Storage\ImageDiskCache.cs" />
     <PlatformFreeSource Include="Storage\ISheetPreferences.cs" />
     <PlatformFreeSource Include="Storage\ITextStorage.cs" />

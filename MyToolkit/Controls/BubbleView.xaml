@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:shapes="clr-namespace:Microsoft.Maui.Controls.Shapes;assembly=Microsoft.Maui.Controls"
+             x:Class="MyToolkit.Controls.BubbleView">
+
+    <!-- A chat-style bubble: a rounded card holding any view, and a small tail under it that points at the anchor. -->
+    <Grid RowDefinitions="*,10" RowSpacing="0">
+        <Border x:Name="Card" StrokeThickness="1">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="14" />
+            </Border.StrokeShape>
+        </Border>
+        <shapes:Polygon x:Name="Tail" Grid.Row="1" Points="0,0 14,0 7,9" HorizontalOptions="Start" VerticalOptions="Start" WidthRequest="14" HeightRequest="9" Margin="0,-1,0,0" StrokeThickness="1" />
+    </Grid>
+</ContentView>

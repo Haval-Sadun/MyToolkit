@@ -34,6 +34,11 @@ dotnet test ..\..\ZagrosTune\tests\ZagrosTune.Tests\ZagrosTune.Tests.csproj -p:U
 | `Services/Errors/` | `AppException` + `ErrorHandler` (central exception sink: log, toast with Details, report page), `IErrorTextProvider`, `IErrorToastPresenter`, `IErrorPageTheme` |
 | `Services/Navigation/` | `Navigator` — re-entrancy-guarded Shell nav wrapper; `TransientPageNavigation` — builds/pushes transient detail pages and disposes their VMs once popped (call `TransientPageNavigation.ReleasePopped` from `Shell.OnNavigated`); `MainShell` — the main window's Shell (safe with a second window open, unlike `Shell.Current`) |
 | `Services/Net/` | `INetworkStatus`/`NetworkStatus` — online/unmetered over `Connectivity`, fail-open/fail-closed respectively; `ResilientHttp` (client factory), `ResilientHttpHandler` (QUIC then TCP per site via `QuicHealth`, stale-connection retry), `Ipv4FirstConnector` — all platform-free |
+| `Services/Net/` (more) | `LoopbackServer` (free-port loopback listener), `HttpByteRange` (range parsing and ranged copy) — platform-free |
+| `Services/Beam/` | `BeamProtocol`/`BeamSender`/`BeamReceiver`/`BeamLink` — code-protected file transfer on the local network; the protocol's tag keeps apps apart and wire-compatible — platform-free |
+| `Services/Qr/`, `Services/Updates/` | `QrImage` (QRCoder), `IQrScanner`; `UpdateService` (MAUI) over `GithubReleaseChecker` and `ResumableDownloader` (platform-free). Android needs a `{package}.fileprovider` FileProvider and the install-packages permission |
+| `Controls/Bubble*`, `MarkTrack` | `Bubble` presenter (window-root overlay; Android outside touches arrive via `ToolkitActivity`), `BubbleView`, `MarkTrack` + platform-free `MarkLayout` |
+| `Storage/DiskFileCache`, `Localization/EnglishTextCatalog`, `Logging/LogAreaFilter` | generic cache, English-message catalog and diagnostics area filter — platform-free |
 | `Services/Popups/` | `IPopupPresenter` / `PopupPresenter` — all modal dialogs; `PopupTheme`/`PopupPalette` |
 | `Services/Toasts/`, `Platforms/*/` | `AppToast` — swipe-dismissable `AndroidSnackbar` and `WindowsBanner` |
 | `Services/Concurrency/` | `OrderedTaskQueue` (actor mailbox), `BackgroundTaskTracker` (owned fire-and-forget work), `SingleFlight<T>` (coalesces concurrent work per key) — platform-free |
