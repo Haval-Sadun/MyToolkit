@@ -12,9 +12,10 @@ Targets: `net11.0-android`, `net11.0-ios`, `net11.0-windows10.0.19041.0`, plus a
 4. [What the startup check verifies](#what-the-startup-check-verifies)
 5. [Conventions the app follows](#conventions-the-app-follows)
 6. [What you get, by area](#what-you-get-by-area)
-7. [Platform notes](#platform-notes)
-8. [Where to put things](#where-to-put-things)
-9. [Troubleshooting](#troubleshooting)
+7. [Swipe gestures](#swipe-gestures)
+8. [Platform notes](#platform-notes)
+9. [Where to put things](#where-to-put-things)
+10. [Troubleshooting](#troubleshooting)
 
 ## Start a new app in 10 minutes
 
@@ -103,6 +104,7 @@ global using MyToolkit.Collections;
 global using MyToolkit.Controls;
 global using MyToolkit.Controls.Sheets;
 global using MyToolkit.Diagnostics;
+global using MyToolkit.Gestures;
 global using MyToolkit.Localization;
 global using MyToolkit.Logging;
 global using MyToolkit.Services;
@@ -189,6 +191,7 @@ The pure part is `ToolkitChecks` (platform-free, unit-tested); the default `Tool
 | Navigation | `Navigator`, `TransientPageNavigation`, `MainShell`, `AdaptiveMasterDetailView`, `InlinePanes`, `PaneNavigator<TKey>`, `PaneSelection<TKey>`, `PaneScope`, `IInlineHostable` |
 | Popups and toasts | `IPopupPresenter`, `PopupTheme`, `PopupPalette`, `AppToast`, bottom sheets (`ChooseAsync`, `ToggleAsync`, `PickActionAsync`, `RunActionAsync`) |
 | Controls | `IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `SettingsScaffold`, `DetailHeader`, `DetailTopBar`, `EmptyStateView`, `BarChartView`, `ProgressRing`, `PercentBar`, `SkeletonView`, `LazyView`, `FitRowLayout`, `FixedCellGridView`, `EdgeFade` |
+| Gestures | `SwipeGesture`, `SwipeRules`, `SwipeAnimator`, `SwipeHint`, `PropertyChangeWait` (see Swipe gestures) |
 | Settings hub | `SettingsSection`, `SettingsHubViewModel`, `SettingsHubPage`, `SettingsSectionPage`, `SettingsSectionNavigator` |
 | Theme | `ToolkitColors`, `ToolkitStyles`, `ThemeColors`, `Motion`, `Breakpoints`, `AdaptiveGrid`, `Direction` |
 | Localization | `Localizer`, `{loc:Localize}`, `LanguageCatalog`, `LanguageSettings` |
@@ -199,6 +202,118 @@ The pure part is `ToolkitChecks` (platform-free, unit-tested); the default `Tool
 | Platform | `ToolkitActivity`, `IntentSenderLauncher` (Android); `AppTitleBar`, `WindowPlacement`, `MainWindowSwitcher` (Windows) |
 
 The platform-free subset (the files listed in `PlatformFree.props`) compiles for plain `net11.0`, so a Core project can use `AppLogger`, `Localizer`, the storage and concurrency types, and test them without MAUI.
+
+## Swipe gestures
+
+A swipe that follows the finger and then skips, dismisses or snaps back (a player page, a mini player, a card) is built from the parts in `MyToolkit.Gestures`; do not copy a pan handler into a page.
+
+| Part | Does |
+|---|---|
+| `SwipeGesture` | The state of one swipe (platform-free): totals, axis lock, velocity at release, the point-of-no-return tick. Feed it every pan event; it returns a `SwipeStep` (`Started`, `Moved`, `Released`, `Canceled`). |
+| `SwipeRules` | The numbers as a record with defaults (axis lock 12 dip, flick 600 dip/s, follow 0.6, commit 22% of the extent, at least 80 dip). `Follow`, `CommitDistance`, `ShouldCommit` and `Progress` are pure. Pass your own record to tune. |
+| `SwipeAnimator` | Over the views the drag moved: `SlideSwapAsync` (leave, swap, enter), `SlideOffAsync`, `RestAsync` (snap back), `Reset`, `CancelAll`. All honour `Motion.Reduced`. |
+| `SwipeHint` | The skip glyph at the edge the view is dragged away from. `Show(HintSide, glyph, progress)` with a physical side; `Filled="False"` for the glyph alone. |
+| `PropertyChangeWait` | `UntilAsync` waits (with a timeout) for the model to show the new content before sliding it in. |
+| `SwipeGestureExtensions` | `gesture.Update(PanUpdatedEventArgs)` and `gesture.TickWhenCrossed(reached)` (haptic). |
+
+The page keeps only what is its own: which views move, what a commit does, which sides are valid.
+
+```xml
+<Grid.GestureRecognizers>
+    <PanGestureRecognizer PanUpdated="OnPanUpdated" />
+</Grid.GestureRecognizers>
+<tk:SwipeHint x:Name="Hint" Margin="20,0" />
+```
+
+```csharp
+private static readonly SwipeRules Rules = SwipeRules.Default;
+private readonly SwipeGesture _gesture = new(Rules);
+private readonly VisualElement[] _targets;   // the views that follow the finger, set after InitializeComponent
+private bool _settling;
+
+private async void OnPanUpdated(object? sender, PanUpdatedEventArgs e)
+{
+    if (_settling)
+        return;
+
+    switch (_gesture.Update(e))
+    {
+        case SwipeStep.Started:
+            SwipeAnimator.CancelAll(_targets);
+            break;
+
+        case SwipeStep.Moved:
+            if (_gesture.Axis == SwipeAxis.Horizontal)
+                Follow(_gesture.X);
+
+            break;
+
+        case SwipeStep.Released:
+            await FinishAsync();
+            break;
+
+        case SwipeStep.Canceled:
+            await RestAsync();
+            break;
+    }
+}
+
+private void Follow(double dx)
+{
+    var width = Math.Max(1, Width);
+    var progress = SwipeRules.Progress(dx, Rules.CommitDistance(width));
+    var offset = Rules.Follow(dx, canSwipe: true, width);
+    foreach (var target in _targets)
+        target.TranslationX = offset;
+
+    Hint.Show(dx < 0 ? HintSide.Right : HintSide.Left, dx < 0 ? Icons.SkipNext : Icons.SkipPrevious, progress);
+    _gesture.TickWhenCrossed(progress >= 1);
+}
+
+private async Task FinishAsync()
+{
+    var release = _gesture.Release;
+    if (_gesture.Axis == SwipeAxis.Horizontal && Rules.ShouldCommit(Math.Abs(release.X), release.VelocityAlongX, Rules.CommitDistance(Width)))
+        await SkipAsync(release.X < 0);
+    else
+        await RestAsync();
+}
+
+private async Task SkipAsync(bool towardsNext)
+{
+    _settling = true;
+    try
+    {
+        Hint.Hide();
+        await SwipeAnimator.SlideSwapAsync(_targets, Math.Max(1, Width), towardsNext, async () =>
+        {
+            var before = _viewModel.CurrentKey;
+            _viewModel.Next();
+            await PropertyChangeWait.UntilAsync(_viewModel, nameof(_viewModel.CurrentKey), () => _viewModel.CurrentKey != before, SwipeAnimator.ContentChangeTimeoutMilliseconds);
+        });
+    }
+    finally
+    {
+        SwipeAnimator.Reset(_targets);
+        Hint.Hide();
+        _settling = false;
+    }
+}
+
+private async Task RestAsync()
+{
+    Hint.Hide();
+    if (!await SwipeAnimator.RestAsync(_targets))
+        SwipeAnimator.Reset(_targets);
+}
+```
+
+Rules to keep:
+- Never pass a view you reset conditionally (a root that was opened by a drag) to `Reset` or `CancelAll`; handle it in the page, as `PlayerPage` does with `RootGrid`.
+- A vertical axis works the same way: read `release.Y` and `release.VelocityAlongY`, and pick the distance for each direction (`PlayerPage` has minimize and open-queue).
+- A drag that is not a pan (a sheet moved by `DragToDismissBehavior`) can still share the tick: call `ResetCross()` when it starts, then `TickWhenCrossed`.
+- The page owns `_settling` so a new swipe cannot start mid-animation.
+- References: `PlayerPage` and `MiniPlayerView` in ZagrosTune; tests in `SwipeGestureTests`, `SwipeRulesTests` and `PropertyChangeWaitTests`.
 
 ## Platform notes
 

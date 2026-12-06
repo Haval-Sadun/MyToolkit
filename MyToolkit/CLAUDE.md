@@ -43,6 +43,7 @@ dotnet test ..\..\ZagrosTune\tests\ZagrosTune.Tests\ZagrosTune.Tests.csproj -p:U
 | `Collections/` | `LeastRecentlyUsedTracker`, `LeastRecentlyUsedCache<T>` — not thread-safe by design |
 | `Controls/` | Reusable controls (`IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `EdgeFade`, `DetailHeader` + `DetailTopBar`, `SkeletonBlock`, `BarChartView`, `EmptyStateView`, `MasterDetailView`, …) themed through `ThemeColors`: the app supplies `{Token}Light`/`{Token}Dark` colour resources (Material 3 roles) and the controls follow them |
 | `Controls/Sheets/` | Bottom sheets: choice, toggle, options, chip; `SheetPresenterExtensions` (`ChooseAsync`, `ToggleAsync`, `PickActionAsync`, `RunActionAsync`) |
+| `Gestures/` | `SwipeGesture` (swipe state, platform-free), `SwipeRules`, `SwipeAnimator`, `SwipeHint`, `PropertyChangeWait`, `SwipeGestureExtensions`: pan-driven swipes; see README "Swipe gestures" |
 | `Behaviors/` | Drag-to-dismiss (`DragToDismissBehavior`, `DragLayer`, `DragDismissRules`) |
 | `Theme/` | `ToolkitColors` / `ToolkitStyles` (default Material 3 tokens and the required styles, merged in App.xaml), `ThemeColors`, `Motion` (honours Android's "Remove animations"), `Breakpoints` (`Wide` = 900 dip, width not orientation), `Direction`, `UiThread` |
 | `Localization/` | `Localizer`, `{loc:Localize}`, `LanguageCatalog`, `LanguageSettings` |
