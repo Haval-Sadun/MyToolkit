@@ -31,13 +31,30 @@ public static class ShellTabBarInsetFix
         var decor = activity.Window?.DecorView;
         if (decor is null) return;
 
-        decor.ViewTreeObserver?.AddOnGlobalLayoutListener(new Watcher(activity, decor));
+        var watcher = new Watcher(activity, decor);
+        Watchers.AddOrUpdate(activity, watcher);
+        decor.ViewTreeObserver?.AddOnGlobalLayoutListener(watcher);
     }
+
+    /// <summary>Removes the listener; call from OnDestroy so the activity is not held by it.</summary>
+    public static void Uninstall(AActivity activity)
+    {
+        if (!Watchers.TryGetValue(activity, out var watcher))
+            return;
+
+        watcher.Remove();
+        Watchers.Remove(activity);
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AActivity, Watcher> Watchers = new();
 
     private sealed class Watcher : Java.Lang.Object, AViewTreeObserver.IOnGlobalLayoutListener
     {
         private readonly AActivity _activity;
         private readonly AView _decor;
+        private WeakReference<BottomNavigationView>? _nav;
+
+        public void Remove() => _decor.ViewTreeObserver?.RemoveOnGlobalLayoutListener(this);
 
         public Watcher(AActivity activity, AView decor)
         {
@@ -49,7 +66,14 @@ public static class ShellTabBarInsetFix
         {
             if (_decor.RootView is not AViewGroup root) return;
 
-            var bottomNav = AndroidBottomNav.Find(root);
+            // The tree walk is JNI per child; walk again only when the tab bar is gone.
+            BottomNavigationView? bottomNav = null;
+            if (_nav?.TryGetTarget(out bottomNav) != true || !bottomNav!.IsAttachedToWindow)
+            {
+                bottomNav = AndroidBottomNav.Find(root);
+                _nav = bottomNav is null ? null : new WeakReference<BottomNavigationView>(bottomNav);
+            }
+
             if (bottomNav is null) return;
 
             var rootInsets = _activity.Window?.DecorView?.RootWindowInsets;

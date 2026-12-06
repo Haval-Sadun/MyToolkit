@@ -1,5 +1,7 @@
 using System.Windows.Input;
 using MyToolkit.Gestures;
+using MyToolkit.Logging;
+using MyToolkit.Services;
 using MyToolkit.Theme;
 
 namespace MyToolkit.Behaviors;
@@ -206,7 +208,20 @@ public sealed class DragToDismissBehavior : Behavior<View>
 
     private Task SlideAsync(View view, double distance, uint duration, Easing easing) => Vertical ? view.TranslateToAsync(0, Sign * distance, duration, easing) : view.TranslateToAsync(Sign * distance, 0, duration, easing);
 
+    // A throwing command or handler would otherwise end the process from async void.
     private async void OnPanUpdated(object? sender, PanUpdatedEventArgs e)
+    {
+        try
+        {
+            await PanUpdatedAsync(e);
+        }
+        catch (Exception ex)
+        {
+            ServiceHelper.GetSafe<AppLogger>()?.LogErrorEvent("ui.drag_failed", ex);
+        }
+    }
+
+    private async Task PanUpdatedAsync(PanUpdatedEventArgs e)
     {
         if (_settling || !IsEnabled || (Target ?? _held) is not { } view)
             return;

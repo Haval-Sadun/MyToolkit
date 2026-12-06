@@ -18,7 +18,6 @@ public abstract class SettingsHubPage : ToolkitPage
         _viewModel = viewModel;
         _navigator = navigator;
         _services = services;
-        viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
     /// <summary>The page's master-detail pane.</summary>
@@ -28,10 +27,13 @@ public abstract class SettingsHubPage : ToolkitPage
     protected override void OnHandlerChanging(HandlerChangingEventArgs args)
     {
         base.OnHandlerChanging(args);
-        if (args.NewHandler is not null)
-            return;
-
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        if (args.NewHandler is not null)
+        {
+            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            return;
+        }
+
         _navigator.DetachPane(Pane);
     }
 

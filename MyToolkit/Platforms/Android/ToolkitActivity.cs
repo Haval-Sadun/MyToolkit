@@ -29,6 +29,10 @@ public abstract class ToolkitActivity : MauiAppCompatActivity
 
     protected override void OnDestroy()
     {
+        // Unloaded is not guaranteed on teardown; an open Bubble would keep this activity's views alive.
+        Bubble.Hide(null);
+        ShellTabBarInsetFix.Uninstall(this);
+
         // A rotation or theme change recreates the activity and the result still arrives; only a real finish drops it.
         if (IsFinishing)
             IntentSenderLauncher.CancelAll();

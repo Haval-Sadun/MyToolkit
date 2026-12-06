@@ -1,3 +1,4 @@
+using MyToolkit.Services.Navigation;
 using MyToolkit.ViewModels;
 
 namespace MyToolkit.Views;
@@ -12,6 +13,7 @@ public partial class ErrorReportPage : ToolkitPage
         BindingContext = vm;
     }
 
+    // Navigator guards against a double tap and never throws.
     private async void OnCloseClicked(object? sender, EventArgs e)
-        => await Navigation.PopModalAsync();
+        => await Navigator.PopModalAsync();
 }

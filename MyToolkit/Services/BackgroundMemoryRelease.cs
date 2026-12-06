@@ -56,7 +56,12 @@ public sealed class BackgroundMemoryRelease(IEnumerable<IMemoryReleasable> relea
         }
 
         // The continuation may resume off the UI thread; the lists are UI-bound.
-        await MainThread.InvokeOnMainThreadAsync(() => Release("timer"));
+        // A resume may have cancelled between the timer and here; releasing after its refill would blank the screen.
+        await MainThread.InvokeOnMainThreadAsync(() =>
+        {
+            if (!token.IsCancellationRequested)
+                Release("timer");
+        });
     }
 
     private void Release(string reason)

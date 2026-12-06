@@ -36,9 +36,9 @@ public sealed class LoopbackServer(Func<HttpListenerContext, Task> handle, AppLo
             Exception? lastFailure = null;
             foreach (var candidate in Enumerable.Range(firstPort, portCount))
             {
+                var listener = new HttpListener();
                 try
                 {
-                    var listener = new HttpListener();
                     listener.Prefixes.Add($"http://127.0.0.1:{candidate}/");
                     listener.Start();
 
@@ -52,6 +52,7 @@ public sealed class LoopbackServer(Func<HttpListenerContext, Task> handle, AppLo
                 catch (Exception ex)
                 {
                     lastFailure = ex;
+                    listener.Close();
                     logger?.LogEvent($"{area}.bind_failed", ("port", candidate), ("error", LogEvents.Describe(ex)));
                 }
             }

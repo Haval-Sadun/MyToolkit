@@ -1,4 +1,6 @@
 using System.Windows.Input;
+using MyToolkit.Logging;
+using MyToolkit.Services;
 using MyToolkit.Theme;
 
 namespace MyToolkit.Gestures;
@@ -189,7 +191,20 @@ public partial class SwipeArea : ContentView
             source.GestureRecognizers.Add(_pan);
     }
 
+    // A throwing command or handler would otherwise end the process from async void.
     private async void OnPanUpdated(object? sender, PanUpdatedEventArgs e)
+    {
+        try
+        {
+            await PanUpdatedAsync(e);
+        }
+        catch (Exception ex)
+        {
+            ServiceHelper.GetSafe<AppLogger>()?.LogErrorEvent("ui.swipe_failed", ex);
+        }
+    }
+
+    private async Task PanUpdatedAsync(PanUpdatedEventArgs e)
     {
         if (_settling)
             return;
