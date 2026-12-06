@@ -191,7 +191,7 @@ The pure part is `ToolkitChecks` (platform-free, unit-tested); the default `Tool
 | Navigation | `Navigator`, `TransientPageNavigation`, `MainShell`, `AdaptiveMasterDetailView`, `InlinePanes`, `PaneNavigator<TKey>`, `PaneSelection<TKey>`, `PaneScope`, `IInlineHostable` |
 | Popups and toasts | `IPopupPresenter`, `PopupTheme`, `PopupPalette`, `AppToast`, bottom sheets (`ChooseAsync`, `ToggleAsync`, `PickActionAsync`, `RunActionAsync`) |
 | Controls | `IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `SettingsScaffold`, `DetailHeader`, `DetailTopBar`, `EmptyStateView`, `BarChartView`, `ProgressRing`, `PercentBar`, `SkeletonView`, `LazyView`, `FitRowLayout`, `FixedCellGridView`, `EdgeFade` |
-| Gestures | `SwipeGesture`, `SwipeRules`, `SwipeAnimator`, `SwipeHint`, `PropertyChangeWait` (see Swipe gestures) |
+| Gestures | `SwipeArea` (see Swipe gestures), `SwipeGesture`, `SwipeRules`, `SwipeAnimator`, `PropertyChangeWait` |
 | Settings hub | `SettingsSection`, `SettingsHubViewModel`, `SettingsHubPage`, `SettingsSectionPage`, `SettingsSectionNavigator` |
 | Theme | `ToolkitColors`, `ToolkitStyles`, `ThemeColors`, `Motion`, `Breakpoints`, `AdaptiveGrid`, `Direction` |
 | Localization | `Localizer`, `{loc:Localize}`, `LanguageCatalog`, `LanguageSettings` |
@@ -205,115 +205,48 @@ The platform-free subset (the files listed in `PlatformFree.props`) compiles for
 
 ## Swipe gestures
 
-A swipe that follows the finger and then skips, dismisses or snaps back (a player page, a mini player, a card) is built from the parts in `MyToolkit.Gestures`; do not copy a pan handler into a page.
-
-| Part | Does |
-|---|---|
-| `SwipeGesture` | The state of one swipe (platform-free): totals, axis lock, velocity at release, the point-of-no-return tick. Feed it every pan event; it returns a `SwipeStep` (`Started`, `Moved`, `Released`, `Canceled`). |
-| `SwipeRules` | The numbers as a record with defaults (axis lock 12 dip, flick 600 dip/s, follow 0.6, commit 22% of the extent, at least 80 dip). `Follow`, `CommitDistance`, `ShouldCommit` and `Progress` are pure. Pass your own record to tune. |
-| `SwipeAnimator` | Over the views the drag moved: `SlideSwapAsync` (leave, swap, enter), `SlideOffAsync`, `RestAsync` (snap back), `Reset`, `CancelAll`. All honour `Motion.Reduced`. |
-| `SwipeHint` | The skip glyph at the edge the view is dragged away from. `Show(HintSide, glyph, progress)` with a physical side; `Filled="False"` for the glyph alone. |
-| `PropertyChangeWait` | `UntilAsync` waits (with a timeout) for the model to show the new content before sliding it in. |
-| `SwipeGestureExtensions` | `gesture.Update(PanUpdatedEventArgs)` and `gesture.TickWhenCrossed(reached)` (haptic). |
-
-The page keeps only what is its own: which views move, what a commit does, which sides are valid.
+A swipe that follows the finger and then skips, dismisses or snaps back (a player page, a mini player, a card) is one control, `tk:SwipeArea`. The page binds properties and handles events; there is no pan handler in its code-behind.
 
 ```xml
-<Grid.GestureRecognizers>
-    <PanGestureRecognizer PanUpdated="OnPanUpdated" />
-</Grid.GestureRecognizers>
-<tk:SwipeHint x:Name="Hint" Margin="20,0" />
+<Grid x:Name="Card">                                            <!-- the view the pan sits on -->
+    <Border tk:SwipeArea.Follows="True" />                      <!-- views that follow the finger -->
+    <VerticalStackLayout tk:SwipeArea.Follows="True" />
+
+    <tk:SwipeArea Margin="16,0" Source="{x:Reference Card}"
+                  CanSwipeNext="{Binding CanNext}" CanSwipePrevious="{Binding CanPrevious}"
+                  NextCommand="{Binding NextCommand}" PreviousCommand="{Binding PreviousCommand}"
+                  ContentKey="{Binding CurrentKey}"
+                  NextGlyph="{x:Static theme:Icons.SkipNext}" PreviousGlyph="{x:Static theme:Icons.SkipPrevious}" />
+</Grid>
 ```
 
-```csharp
-private static readonly SwipeRules Rules = SwipeRules.Default;
-private readonly SwipeGesture _gesture = new(Rules);
-private readonly VisualElement[] _targets;   // the views that follow the finger, set after InitializeComponent
-private bool _settling;
+What the control does: the marked views follow the finger (and fade a little), a glyph shows at the edge they leave, a haptic tick marks the point of no return, and a commit slides them out, runs the command, waits for `ContentKey` to change (or 700 ms) and slides the new content in. A short or slow drag snaps back. Motion that is reduced in the OS is honoured. **Bind `ContentKey`**: without it every skip waits the full timeout.
 
-private async void OnPanUpdated(object? sender, PanUpdatedEventArgs e)
-{
-    if (_settling)
-        return;
+| Property | Does |
+|---|---|
+| `Source` | The view the pan sits on. Its width is the swipe's extent. The control adds and removes its own recognizer as it loads and unloads. |
+| `tk:SwipeArea.Follows` (attached) | Marks a view inside `Source` that follows the finger and slides out and in. |
+| `CanSwipeNext`, `CanSwipePrevious` | Which directions skip; the other gives a little and snaps back. |
+| `NextCommand`, `PreviousCommand` | Run on a committed swipe. Dragging left is next. |
+| `ContentKey` | What is shown; see above. |
+| `NextGlyph`, `PreviousGlyph`, `Filled` | The hint; `Filled="False"` for the glyph alone. The side is physical, whatever the layout direction. |
+| `IsSwipeEnabled` | Off ignores the pan (for example while a live stream plays). |
+| `DismissInstead`, `DismissTarget`, `DismissCommand` | While on, a swipe either way moves `DismissTarget` off the screen (no hint) and runs `DismissCommand` instead of skipping. |
 
-    switch (_gesture.Update(e))
-    {
-        case SwipeStep.Started:
-            SwipeAnimator.CancelAll(_targets);
-            break;
+| Event | When |
+|---|---|
+| `Starting` | A pan begins; set `e.Cancel` to ignore the gesture (the page is closing, a sheet owns the touches). |
+| `Started` | An accepted gesture begins; cancel your own animations here. |
+| `VerticalMoved`, `VerticalReleased` | A drag the control decided is vertical, handed to the page with `X`, `Y`, the speed along Y and `Cancelled`. The control moves nothing for it. |
+| `Finished` | A sideways (or undecided) gesture settled: `Outcome` (`Next`, `Previous`, `Cancelled`, `NoMore`, `Dismissed`, `Ignored`), `X`, `Y`. |
 
-        case SwipeStep.Moved:
-            if (_gesture.Axis == SwipeAxis.Horizontal)
-                Follow(_gesture.X);
+Methods: `Reset()` puts everything back at once (call it when the screen opens); `TickWhenCrossed(bool)` and `ResetTick()` let a drag the page handles itself (the vertical one, a sheet) share the haptic.
 
-            break;
-
-        case SwipeStep.Released:
-            await FinishAsync();
-            break;
-
-        case SwipeStep.Canceled:
-            await RestAsync();
-            break;
-    }
-}
-
-private void Follow(double dx)
-{
-    var width = Math.Max(1, Width);
-    var progress = SwipeRules.Progress(dx, Rules.CommitDistance(width));
-    var offset = Rules.Follow(dx, canSwipe: true, width);
-    foreach (var target in _targets)
-        target.TranslationX = offset;
-
-    Hint.Show(dx < 0 ? HintSide.Right : HintSide.Left, dx < 0 ? Icons.SkipNext : Icons.SkipPrevious, progress);
-    _gesture.TickWhenCrossed(progress >= 1);
-}
-
-private async Task FinishAsync()
-{
-    var release = _gesture.Release;
-    if (_gesture.Axis == SwipeAxis.Horizontal && Rules.ShouldCommit(Math.Abs(release.X), release.VelocityAlongX, Rules.CommitDistance(Width)))
-        await SkipAsync(release.X < 0);
-    else
-        await RestAsync();
-}
-
-private async Task SkipAsync(bool towardsNext)
-{
-    _settling = true;
-    try
-    {
-        Hint.Hide();
-        await SwipeAnimator.SlideSwapAsync(_targets, Math.Max(1, Width), towardsNext, async () =>
-        {
-            var before = _viewModel.CurrentKey;
-            _viewModel.Next();
-            await PropertyChangeWait.UntilAsync(_viewModel, nameof(_viewModel.CurrentKey), () => _viewModel.CurrentKey != before, SwipeAnimator.ContentChangeTimeoutMilliseconds);
-        });
-    }
-    finally
-    {
-        SwipeAnimator.Reset(_targets);
-        Hint.Hide();
-        _settling = false;
-    }
-}
-
-private async Task RestAsync()
-{
-    Hint.Hide();
-    if (!await SwipeAnimator.RestAsync(_targets))
-        SwipeAnimator.Reset(_targets);
-}
-```
-
-Rules to keep:
-- Never pass a view you reset conditionally (a root that was opened by a drag) to `Reset` or `CancelAll`; handle it in the page, as `PlayerPage` does with `RootGrid`.
-- A vertical axis works the same way: read `release.Y` and `release.VelocityAlongY`, and pick the distance for each direction (`PlayerPage` has minimize and open-queue).
-- A drag that is not a pan (a sheet moved by `DragToDismissBehavior`) can still share the tick: call `ResetCross()` when it starts, then `TickWhenCrossed`.
-- The page owns `_settling` so a new swipe cannot start mid-animation.
-- References: `PlayerPage` and `MiniPlayerView` in ZagrosTune; tests in `SwipeGestureTests`, `SwipeRulesTests` and `PropertyChangeWaitTests`.
+Notes:
+- `SwipeArea` uses `SwipeRules.Default` (axis lock 12 dip, flick 600 dip/s, follow 0.6, commit 22% of the width, at least 80 dip).
+- The vertical case stays in the page because it moves page-specific things. `PlayerPage` shows it: `VerticalMoved` moves its root, `VerticalReleased` decides minimize or open-queue with `SwipeRules.ShouldCommit`.
+- The control is built from reusable parts you can use alone: `SwipeGesture` (the state of one swipe, platform-free), `SwipeRules` (the numbers, pure), `SwipeAnimator` (slide out and in, snap back, reset), `PropertyChangeWait` (wait for a property with a timeout) and `SwipeGestureExtensions`.
+- References: `MiniPlayerView` (skip, dismiss when idle) and `PlayerPage` (skip plus the vertical drag) in ZagrosTune; tests in `SwipeGestureTests`, `SwipeRulesTests` and `PropertyChangeWaitTests`.
 
 ## Platform notes
 
