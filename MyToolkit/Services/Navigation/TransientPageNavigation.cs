@@ -21,7 +21,7 @@ public static class TransientPageNavigation
     {
         await Navigator.PushAsync(page);
 
-        if (Shell.Current?.Navigation.NavigationStack.Contains(page) == true)
+        if (MainShell.Current?.Navigation.NavigationStack.Contains(page) == true)
         {
             Pushed.Add(page);
             page.NavigatedFrom += OnNavigatedFrom;
@@ -39,7 +39,7 @@ public static class TransientPageNavigation
             return;
 
         // Still on the stack: another page was pushed on top of it.
-        if (Shell.Current?.Navigation.NavigationStack.Contains(page) == true)
+        if (MainShell.Current?.Navigation.NavigationStack.Contains(page) == true)
             return;
 
         Pushed.Remove(page);

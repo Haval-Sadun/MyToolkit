@@ -21,7 +21,7 @@ public sealed class MyToolkitOptions
     /// <summary>Required. Which of the app's colour resources play each popup role.</summary>
     public PopupPalette? Popups { get; set; }
 
-    /// <summary>Required, at least one. Assemblies whose [Singleton]/[Transient] classes are registered; MyToolkit's own is always added.</summary>
+    /// <summary>Required, at least one. Assemblies whose [Singleton]/[Transient] classes are registered (the app, plus any library of its own that has such classes).</summary>
     public IList<Assembly> ServiceAssemblies { get; } = new List<Assembly>();
 
     /// <summary>Overrides the version shown in logs (the platform value can be stale).</summary>
@@ -56,7 +56,7 @@ public sealed class MyToolkitOptions
 
     internal Type? ErrorPageThemeType { get; private set; }
 
-    /// <summary>The app's own error copy. Without it, <see cref="LocalizedErrorTextProvider"/> reads the <c>Toolkit_Error_*</c> keys from <see cref="Strings"/>.</summary>
+    /// <summary>The app's own error copy. Without it, <see cref="LocalizedErrorTextProvider"/> speaks English and uses any <c>Toolkit_Error_*</c> string the app defines in <see cref="Strings"/> instead.</summary>
     public void UseErrorText<T>() where T : class, IErrorTextProvider => ErrorTextType = typeof(T);
 
     /// <summary>Replaces the default toast (swipe-dismissable, with a Details action).</summary>

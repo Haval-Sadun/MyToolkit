@@ -2,7 +2,7 @@ using MyToolkit.Localization;
 
 namespace MyToolkit.Services.Errors;
 
-/// <summary>The default <see cref="IErrorTextProvider"/>: every text comes from the app's strings under a <c>Toolkit_Error_*</c> key (UseMyToolkit checks they exist). An app with its own wording calls <c>o.UseErrorText&lt;T&gt;()</c> instead.</summary>
+/// <summary>The default <see cref="IErrorTextProvider"/>: English text built in, each overridable (and translatable) by the app's own string under the same <c>Toolkit_Error_*</c> key. An app with its own wording calls <c>o.UseErrorText&lt;T&gt;()</c> instead.</summary>
 public sealed class LocalizedErrorTextProvider : IErrorTextProvider
 {
     public const string ReportTitleKey = "Toolkit_Error_ReportTitle";
@@ -20,30 +20,50 @@ public sealed class LocalizedErrorTextProvider : IErrorTextProvider
     /// <summary>A format string: {0} is the trace id, {1} the local time.</summary>
     public const string TraceLabelKey = "Toolkit_Error_TraceLabel";
 
+    /// <summary>Every key this provider reads, with the English text used when the app has none.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Defaults = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(new Dictionary<string, string>
+    {
+        [ReportTitleKey] = "Something went wrong",
+        [TechnicalDetailsKey] = "Technical details",
+        [CopyDetailsKey] = "Copy",
+        [CopiedKey] = "Copied ✓",
+        [CloseKey] = "Close",
+        [BrandingKey] = "ERROR CAPTURE",
+        [UnexpectedKey] = "Something went wrong.",
+        [NetworkKey] = "No connection. Check your internet and try again.",
+        [TimeoutKey] = "That took too long. Try again.",
+        [ToastTitleKey] = "Error",
+        [DetailsButtonKey] = "Details",
+        [TraceLabelKey] = "Trace {0} • {1}",
+    });
+
     /// <summary>Every key this provider reads.</summary>
-    public static readonly string[] Keys = [ReportTitleKey, TechnicalDetailsKey, CopyDetailsKey, CopiedKey, CloseKey, BrandingKey, UnexpectedKey, NetworkKey, TimeoutKey, ToastTitleKey, DetailsButtonKey, TraceLabelKey];
+    public static IEnumerable<string> Keys => Defaults.Keys;
 
-    public string ErrorReportTitle => Localizer.Get(ReportTitleKey);
+    public string ErrorReportTitle => Text(ReportTitleKey);
 
-    public string TechnicalDetailsLabel => Localizer.Get(TechnicalDetailsKey);
+    public string TechnicalDetailsLabel => Text(TechnicalDetailsKey);
 
-    public string CopyDetails => Localizer.Get(CopyDetailsKey);
+    public string CopyDetails => Text(CopyDetailsKey);
 
-    public string Copied => Localizer.Get(CopiedKey);
+    public string Copied => Text(CopiedKey);
 
-    public string Close => Localizer.Get(CloseKey);
+    public string Close => Text(CloseKey);
 
-    public string BrandingText => Localizer.Get(BrandingKey);
+    public string BrandingText => Text(BrandingKey);
 
-    public string UnexpectedError => Localizer.Get(UnexpectedKey);
+    public string UnexpectedError => Text(UnexpectedKey);
 
-    public string NetworkError => Localizer.Get(NetworkKey);
+    public string NetworkError => Text(NetworkKey);
 
-    public string TimeoutError => Localizer.Get(TimeoutKey);
+    public string TimeoutError => Text(TimeoutKey);
 
-    public string ErrorToastTitle => Localizer.Get(ToastTitleKey);
+    public string ErrorToastTitle => Text(ToastTitleKey);
 
-    public string ErrorDetailsButton => Localizer.Get(DetailsButtonKey);
+    public string ErrorDetailsButton => Text(DetailsButtonKey);
 
-    public string TraceLabel(string traceId, string timestampLocal) => Localizer.Format(TraceLabelKey, traceId, timestampLocal);
+    public string TraceLabel(string traceId, string timestampLocal) => string.Format(System.Globalization.CultureInfo.CurrentUICulture, Text(TraceLabelKey), traceId, timestampLocal);
+
+    // A missing key comes back from the Localizer as itself; an empty string counts as missing.
+    private static string Text(string key) => Localizer.Get(key) is { Length: > 0 } text && text != key ? text : Defaults[key];
 }

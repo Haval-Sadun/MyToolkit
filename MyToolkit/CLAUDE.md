@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The only living consumer is `ZagrosTune` (`../../ZagrosTune`), via `<ProjectReference>` while developing. KurdishConnect and SyriaBet are abandoned; their code was removed (recoverable from the `pre-cleanup` tag). No app-specific business logic, no authentication/current-user coupling, no hardcoded UI strings.
 
-The refactor toward a single `UseMyToolkit(...)` entry point with startup validation, and the move of generic ZagrosTune pieces into this library, is tracked in ZagrosTune's plan; until a piece lands, this file describes what exists.
+An app sets itself up with one call, `builder.UseMyToolkit(...)` (`Hosting/`), and follows the conventions in `README.md`, which is also the recipe for a new app. A startup check (`ToolkitChecks`) lists every setup mistake in one message. Version 2.0.0 (never packed; ZagrosTune builds against the source).
 
 Target frameworks: `net11.0-android`, `net11.0-ios`, `net11.0-windows10.0.19041.0` (Mac Catalyst is not supported), and a platform-free `net11.0` (no MAUI): it compiles only the files listed in `PlatformFree.props` (each needs no MAUI type), so a plain `net11.0` project such as ZagrosTune.Core can use them and be unit-tested. A new file is MAUI-only until it is added to that list; `AppLogger`, `ServiceHelper` and `AppVersionSource` work in both (their MAUI parts sit under `#if MAUI_PLATFORM` / `AppLogger.Maui.cs`; a test double derives from `AppLogger` through its protected constructor, and the platform-free `ServiceHelper` is given its container with `ServiceHelper.Use`). One package, one id: the `net11.0` build is just another target of `Haval.MyToolkit`.
 
@@ -28,6 +28,7 @@ dotnet test ..\..\ZagrosTune\tests\ZagrosTune.Tests\ZagrosTune.Tests.csproj -p:U
 
 | Folder | Purpose |
 |--------|---------|
+| `Hosting/` | `UseMyToolkit` + `MyToolkitOptions` (the one entry point), `ToolkitChecks` (platform-free startup checks, unit-tested through ZagrosTune), `ToolkitStartup` (second stage on the first platform window), `ToolkitFonts` (embedded fonts, constants), `CrashHooks`, `DiagnosticsStartup`, `EntryChrome` |
 | `ViewModels/` | MVVM base (`ToolkitViewModel`, `ILifecycleAware`, `ErrorReportViewModel`) |
 | `Views/` | Page base (`ToolkitPage`) and shared screens (`ErrorReportPage`) |
 | `Services/Errors/` | `AppException` + `ErrorHandler` (central exception sink: log, toast with Details, report page), `IErrorTextProvider`, `IErrorToastPresenter`, `IErrorPageTheme` |
@@ -43,7 +44,7 @@ dotnet test ..\..\ZagrosTune\tests\ZagrosTune.Tests\ZagrosTune.Tests.csproj -p:U
 | `Controls/` | Reusable controls (`IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `EdgeFade`, `DetailHeader` + `DetailTopBar`, `SkeletonBlock`, `BarChartView`, `EmptyStateView`, `MasterDetailView`, …) themed through `ThemeColors`: the app supplies `{Token}Light`/`{Token}Dark` colour resources (Material 3 roles) and the controls follow them |
 | `Controls/Sheets/` | Bottom sheets: choice, toggle, options, chip; `SheetPresenterExtensions` (`ChooseAsync`, `ToggleAsync`, `PickActionAsync`, `RunActionAsync`) |
 | `Behaviors/` | Drag-to-dismiss (`DragToDismissBehavior`, `DragLayer`, `DragDismissRules`) |
-| `Theme/` | `ThemeColors`, `Motion` (honours Android's "Remove animations"), `Breakpoints` (`Wide` = 900 dip, width not orientation), `Direction`, `UiThread` |
+| `Theme/` | `ToolkitColors` / `ToolkitStyles` (default Material 3 tokens and the required styles, merged in App.xaml), `ThemeColors`, `Motion` (honours Android's "Remove animations"), `Breakpoints` (`Wide` = 900 dip, width not orientation), `Direction`, `UiThread` |
 | `Localization/` | `Localizer`, `{loc:Localize}`, `LanguageCatalog`, `LanguageSettings` |
 | `Logging/` | `LogExporter`, `ErrorLogParser`, log writer internals, crash reporting: `CrashTrail` (breadcrumb file, opened by `UseMyToolkit` unless `options.CrashTrail = false`), `CrashReport`, `MiniDumpReader` |
 | `Diagnostics/`, `Platforms/*/` | `AppIdentity` (app name, `{APPNAME}_*` environment variables), `Experiments` (`{APPNAME}_EXPERIMENT` switches, Windows); `AppExitReporter` (why the previous process died: Android exit reasons, Windows crash event + dump + crash report) and `AndroidMemoryMonitor`/`WindowsMemoryMonitor`, called by the app |
@@ -63,7 +64,7 @@ dotnet test ..\..\ZagrosTune\tests\ZagrosTune.Tests\ZagrosTune.Tests.csproj -p:U
 
 ### Error pipeline
 
-Any exception → `ErrorHandler.HandleAsync()`: logged in full (errors.log), then a brief toast with a **Details** action that opens `ErrorReportPage` (type, message, stack, inner chain, copy button). `AppException` carries a user-facing message. `IErrorTextProvider` supplies every localized string; the toolkit renders nothing hardcoded. Without `o.UseErrorText<T>()` the default `LocalizedErrorTextProvider` reads the `Toolkit_Error_*` keys from the app's strings (UseMyToolkit fails at startup if one is missing).
+Any exception → `ErrorHandler.HandleAsync()`: logged in full (errors.log), then a brief toast with a **Details** action that opens `ErrorReportPage` (type, message, stack, inner chain, copy button). `AppException` carries a user-facing message. `IErrorTextProvider` supplies every localized string; the toolkit renders nothing hardcoded. Without `o.UseErrorText<T>()` the default `LocalizedErrorTextProvider` speaks English; an app string under a `Toolkit_Error_*` key overrides (and translates) each text.
 
 ### Services design rules
 

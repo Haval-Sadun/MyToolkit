@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                    x:Class="MyToolkit.Theme.ToolkitColors">
+
+    <!-- Default Material 3 role colours (neutral blue). Merge first in App.xaml; an app palette merged after it replaces any key. -->
+
+    <Color x:Key="PrimaryLight">#0B57D0</Color>
+    <Color x:Key="OnPrimaryLight">#FFFFFF</Color>
+    <Color x:Key="PrimaryContainerLight">#D3E3FD</Color>
+    <Color x:Key="OnPrimaryContainerLight">#041E49</Color>
+    <Color x:Key="SecondaryContainerLight">#DDE3EA</Color>
+    <Color x:Key="OnSecondaryContainerLight">#151C22</Color>
+    <Color x:Key="SurfaceLight">#F8F9FA</Color>
+    <Color x:Key="SurfaceContainerLight">#EEF1F4</Color>
+    <Color x:Key="SurfaceContainerHighLight">#E3E7EB</Color>
+    <Color x:Key="OnSurfaceLight">#1F1F1F</Color>
+    <Color x:Key="OnSurfaceVariantLight">#444746</Color>
+    <Color x:Key="OutlineLight">#747775</Color>
+    <Color x:Key="OutlineVariantLight">#C4C7C5</Color>
+    <Color x:Key="ErrorLight">#B3261E</Color>
+
+    <Color x:Key="PrimaryDark">#A8C7FA</Color>
+    <Color x:Key="OnPrimaryDark">#062E6F</Color>
+    <Color x:Key="PrimaryContainerDark">#0842A0</Color>
+    <Color x:Key="OnPrimaryContainerDark">#D3E3FD</Color>
+    <Color x:Key="SecondaryContainerDark">#3F4850</Color>
+    <Color x:Key="OnSecondaryContainerDark">#DDE3EA</Color>
+    <Color x:Key="SurfaceDark">#131314</Color>
+    <Color x:Key="SurfaceContainerDark">#1E1F20</Color>
+    <Color x:Key="SurfaceContainerHighDark">#282A2C</Color>
+    <Color x:Key="OnSurfaceDark">#E3E3E3</Color>
+    <Color x:Key="OnSurfaceVariantDark">#C4C7C5</Color>
+    <Color x:Key="OutlineDark">#8E918F</Color>
+    <Color x:Key="OutlineVariantDark">#444746</Color>
+    <Color x:Key="ErrorDark">#F2B8B5</Color>
+
+</ResourceDictionary>

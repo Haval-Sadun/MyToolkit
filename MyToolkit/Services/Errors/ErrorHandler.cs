@@ -1,3 +1,4 @@
+using MyToolkit.Services.Navigation;
 using MyToolkit.Threading;
 using System.Text;
 using MyToolkit.Views;
@@ -139,9 +140,13 @@ public class ErrorHandler
         {
             try
             {
-                var nav = Application.Current?.Windows.FirstOrDefault()?.Page?.Navigation
-                          ?? Shell.Current?.Navigation;
-                if (nav == null) { _reportVisible = false; return; }
+                var nav = MainShell.Current?.Navigation
+                          ?? Application.Current?.Windows.FirstOrDefault()?.Page?.Navigation;
+                if (nav == null)
+                {
+                    _reportVisible = false;
+                    return;
+                }
 
                 var theme = ServiceHelper.GetSafe<IErrorPageTheme>() ?? new DefaultErrorPageTheme();
                 var vm    = new MyToolkit.ViewModels.ErrorReportViewModel(report, _text, theme);

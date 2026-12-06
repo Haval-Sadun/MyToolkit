@@ -48,7 +48,7 @@ public static class Navigator
             _routing = true;
             try
             {
-                await Shell.Current!.GoToAsync(route);
+                await MainShell.Current!.GoToAsync(route);
             }
             finally
             {
@@ -69,8 +69,8 @@ public static class Navigator
         {
             await UiThread.InvokeAsync(async () =>
             {
-                var nav = Shell.Current?.Navigation;
-                if (Shell.Current is null || nav is null)
+                var nav = MainShell.Current?.Navigation;
+                if (MainShell.Current is null || nav is null)
                 {
                     Logger?.Log("INFO", $"Navigation '{op}' skipped — Shell not ready.");
                     return;

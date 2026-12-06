@@ -1,3 +1,4 @@
+using MyToolkit.Services.Navigation;
 using Android.Views;
 using Android.Widget;
 using AndroidX.CoordinatorLayout.Widget;
@@ -42,7 +43,7 @@ public static class AndroidSnackbar
     // The Player modal lives in its own window and hides anything in the activity content, so host the snackbar in the top modal's window.
     private static FrameLayout? ContentOf(global::Android.App.Activity activity)
     {
-        var modal = Shell.Current?.Navigation.ModalStack.LastOrDefault();
+        var modal = MainShell.Current?.Navigation.ModalStack.LastOrDefault();
         var root = (modal?.Handler?.PlatformView as global::Android.Views.View)?.RootView;
         return root?.FindViewById<FrameLayout>(global::Android.Resource.Id.Content) ?? activity.FindViewById<FrameLayout>(global::Android.Resource.Id.Content);
     }
@@ -50,7 +51,7 @@ public static class AndroidSnackbar
     /// <summary>The app anchor when it supplies one, otherwise the tab bar; null on a screen with neither.</summary>
     private static global::Android.Views.View? FindAnchor(ViewGroup content)
     {
-        if (Shell.Current?.CurrentPage is { } page && AnchorResolver?.Invoke(page) is { IsShown: true } anchor)
+        if (MainShell.Current?.CurrentPage is { } page && AnchorResolver?.Invoke(page) is { IsShown: true } anchor)
             return anchor;
 
         return FindShownBottomNavigation(content);

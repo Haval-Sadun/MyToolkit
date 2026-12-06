@@ -77,8 +77,6 @@ public static class MyToolkitHostingExtensions
 
         if (options.Strings is not null && !StringsLoad(options.Strings))
             problems.Add("options.Strings has no resources: check the base name (namespace + file name, no .resx) and the assembly.");
-        else if (options.Strings is { } strings && options.ErrorTextType is null)
-            ToolkitChecks.ErrorTextKeys(problems, key => HasString(strings, key), LocalizedErrorTextProvider.Keys);
 
         ToolkitChecks.ThrowIfAny(problems);
     }
@@ -88,19 +86,6 @@ public static class MyToolkitHostingExtensions
         try
         {
             return strings.GetResourceSet(CultureInfo.InvariantCulture, createIfNotExists: true, tryParents: false) is not null;
-        }
-        catch (System.Resources.MissingManifestResourceException)
-        {
-            return false;
-        }
-    }
-
-    // The neutral file: every culture falls back to it.
-    private static bool HasString(System.Resources.ResourceManager strings, string key)
-    {
-        try
-        {
-            return !string.IsNullOrEmpty(strings.GetString(key, CultureInfo.InvariantCulture));
         }
         catch (System.Resources.MissingManifestResourceException)
         {

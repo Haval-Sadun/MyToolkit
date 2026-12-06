@@ -50,7 +50,7 @@ public static class ToolkitChecks
             foreach (var key in new[] { $"{token}Light", $"{token}Dark" })
             {
                 if (!hasColor(key))
-                    problems.Add($"Colour token '{token}': '{key}' is missing from the app resources (Colors.xaml). MyToolkit controls and sheets use it.");
+                    problems.Add($"Colour token '{token}': '{key}' is missing from the app resources (Colors.xaml). MyToolkit controls and sheets use it; merge <tk:ToolkitColors /> in App.xaml for the defaults.");
             }
         }
     }
@@ -60,7 +60,7 @@ public static class ToolkitChecks
         foreach (var style in styles)
         {
             if (!hasStyle(style))
-                problems.Add($"Style '{style}' is missing from the app resources (Styles.xaml). MyToolkit settings rows use it.");
+                problems.Add($"Style '{style}' is missing from the app resources (Styles.xaml). MyToolkit settings rows use it; merge <tk:ToolkitStyles /> in App.xaml (after the colours) for the defaults.");
         }
     }
 
@@ -100,16 +100,6 @@ public static class ToolkitChecks
             var count = registrations(type);
             if (count > 1)
                 problems.Add($"{type.Name} is registered {count} times. MyToolkit registers it; remove the app's own registration.");
-        }
-    }
-
-    /// <summary>The default error text provider reads these keys from the app's strings; each must have a text there.</summary>
-    public static void ErrorTextKeys(List<string> problems, Func<string, bool> hasString, IEnumerable<string> keys)
-    {
-        foreach (var key in keys)
-        {
-            if (!hasString(key))
-                problems.Add($"String '{key}' is missing from options.Strings (the neutral .resx). The default error text reads it; add it, or call o.UseErrorText<T>() with the app's own provider.");
         }
     }
 
