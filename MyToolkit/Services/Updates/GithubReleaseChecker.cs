@@ -28,7 +28,10 @@ public sealed class GithubReleaseChecker(HttpClient http, string owner, string r
         if (release is null)
             return null;
 
-        var update = Pick(release.TagName, release.HtmlUrl, release.Assets.Select(a => (a.Name, a.BrowserDownloadUrl)), currentVersion, assetSuffix, out var latest, out var newer, out var assetName);
+        var update = Pick(release.TagName, release.HtmlUrl, (release.Assets ?? []).Select(a => (a.Name, a.BrowserDownloadUrl)), currentVersion, assetSuffix, out var latest, out var newer, out var assetName);
+        if (update is not null && (release.Assets ?? []).FirstOrDefault(a => a.BrowserDownloadUrl == update.DownloadUrl)?.Digest is { } digest && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+            update = update with { Sha256 = digest["sha256:".Length..] };
+
         if (latest is null)
             logger?.LogWarningEvent("update.version_unparsable", ("running", currentVersion), ("latest", release.TagName));
         else
@@ -49,6 +52,10 @@ public sealed class GithubReleaseChecker(HttpClient http, string owner, string r
         if (!Version.TryParse(latestText, out var latestVersion) || !Version.TryParse(currentVersion, out var running))
             return null;
 
+        // "1.4" and "1.4.0" are the same release; Version alone sorts the short one lower.
+        latestVersion = Normalize(latestVersion);
+        running = Normalize(running);
+
         latest = latestText;
         newer = latestVersion > running;
         var asset = assets.FirstOrDefault(a => a.Name.EndsWith(assetSuffix, StringComparison.OrdinalIgnoreCase));
@@ -56,12 +63,9 @@ public sealed class GithubReleaseChecker(HttpClient http, string owner, string r
         return newer && asset.Url is not null ? new AppUpdate(latestText, asset.Url, releaseUrl) : null;
     }
 
-    private sealed record GithubRelease(
-        [property: JsonPropertyName("tag_name")] string TagName,
-        [property: JsonPropertyName("html_url")] string HtmlUrl,
-        [property: JsonPropertyName("assets")] IReadOnlyList<GithubAsset> Assets);
+    private static Version Normalize(Version version) => new(version.Major, version.Minor, Math.Max(version.Build, 0), Math.Max(version.Revision, 0));
 
-    private sealed record GithubAsset(
-        [property: JsonPropertyName("name")] string Name,
-        [property: JsonPropertyName("browser_download_url")] string BrowserDownloadUrl);
+    private sealed record GithubRelease([property: JsonPropertyName("tag_name")] string TagName, [property: JsonPropertyName("html_url")] string HtmlUrl, [property: JsonPropertyName("assets")] IReadOnlyList<GithubAsset>? Assets);
+
+    private sealed record GithubAsset([property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("browser_download_url")] string BrowserDownloadUrl, [property: JsonPropertyName("digest")] string? Digest = null);
 }

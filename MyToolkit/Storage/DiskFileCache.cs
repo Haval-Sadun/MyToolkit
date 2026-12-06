@@ -429,7 +429,7 @@ public class DiskFileCache
 
     private List<FileInfo> CompleteFiles() => AllFiles().Where(f => !IsSidecar(f.Name)).ToList();
 
-    private bool IsSidecar(string name) => name.EndsWith(PartSuffix, StringComparison.Ordinal) || name.EndsWith(_retainSuffix, StringComparison.Ordinal);
+    private bool IsSidecar(string name) => name.EndsWith(PartSuffix, StringComparison.Ordinal) || name.EndsWith(_retainSuffix, StringComparison.Ordinal) || name.EndsWith(".rewriting", StringComparison.Ordinal) || name.EndsWith(".flattening", StringComparison.Ordinal);
 
     private FileInfo[] AllFiles()
     {

@@ -23,6 +23,7 @@ public sealed class LoopbackServer(Func<HttpListenerContext, Task> handle, AppLo
     /// <summary>Starts the listener if needed and returns its port. Throws when no port in the range could be bound.</summary>
     public int EnsureStarted()
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (Volatile.Read(ref _listener) is not null)
             return Volatile.Read(ref _port);
 
@@ -61,7 +62,11 @@ public sealed class LoopbackServer(Func<HttpListenerContext, Task> handle, AppLo
 
     public void Dispose()
     {
-        _disposed = true;
+        lock (_startGate)
+        {
+            _disposed = true;
+        }
+
         try
         {
             _listener?.Stop();
@@ -70,6 +75,27 @@ public sealed class LoopbackServer(Func<HttpListenerContext, Task> handle, AppLo
         catch
         {
             // Best effort: the process is going away either way.
+        }
+    }
+
+    // A handler that throws, even before its first await, must not end the serve loop.
+    private async Task RunHandlerAsync(HttpListenerContext context)
+    {
+        try
+        {
+            await handle(context).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogErrorEvent($"{area}.handler_failed", ex);
+            try
+            {
+                context.Response.Abort();
+            }
+            catch
+            {
+                // Already closed.
+            }
         }
     }
 
@@ -105,7 +131,7 @@ public sealed class LoopbackServer(Func<HttpListenerContext, Task> handle, AppLo
             }
 
             Interlocked.Increment(ref _requests);
-            _ = handle(context);
+            _ = RunHandlerAsync(context);
         }
     }
 }

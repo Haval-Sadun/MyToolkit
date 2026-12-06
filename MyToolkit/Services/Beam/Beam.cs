@@ -34,7 +34,8 @@ public sealed class BeamException(BeamFailure failure, Exception? inner = null) 
 
 /// <summary>What both sides of a beam agree on: the wire format and the keys. The code never travels; it only unlocks the data.
 /// Wire: sender sends magic, salt, challenge; receiver answers HMAC(key, challenge); sender then sends AES-GCM nonce, tag, length and data. key = PBKDF2(code, salt).
-/// Two apps with different <paramref name="Tag"/>s ignore each other's beams, so an app only ever receives its own.</summary>
+/// Two apps with different <paramref name="Tag"/>s ignore each other's beams, so an app only ever receives its own.
+/// The code is short on purpose (typed by hand): it stops guessing at the sender, not an attacker who records the whole transfer and tries every code offline.</summary>
 /// <param name="Tag">A short ASCII name of the app (such as "ZTB"); the magic, the discovery question and the answer are built from it. Changing it breaks beams with older versions.</param>
 /// <param name="LinkScheme">The URI scheme of the beam link in the QR code (such as "ztbeam").</param>
 /// <param name="DiscoveryPort">The UDP port the sender answers "who is beaming?" on.</param>
@@ -51,7 +52,7 @@ public sealed record BeamProtocol(string Tag, string LinkScheme, int DiscoveryPo
     internal string AnswerPrefix => Tag + "! ";
 
     /// <summary>A new random code of digits.</summary>
-    public string NewCode() => RandomNumberGenerator.GetInt32(0, (int)Math.Pow(10, CodeLength)).ToString($"D{CodeLength}");
+    public string NewCode() => string.Concat(Enumerable.Range(0, CodeLength).Select(_ => RandomNumberGenerator.GetInt32(0, 10)));
 
     internal static byte[] Key(string code, byte[] salt) => Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(code), salt, Iterations, HashAlgorithmName.SHA256, 32);
 
@@ -76,6 +77,9 @@ public sealed class BeamSender : IDisposable
     public BeamSender(BeamProtocol protocol, string filePath, string code, TimeSpan lifetime, IPAddress? listenOn = null, bool discoverable = true)
     {
         _protocol = protocol;
+        if (new FileInfo(filePath).Length > protocol.MaxBytes)
+            throw new ArgumentOutOfRangeException(nameof(filePath), "The file is larger than the protocol allows.");
+
         _data = File.ReadAllBytes(filePath);
         _code = code;
         _lifetime = lifetime;
@@ -117,6 +121,11 @@ public sealed class BeamSender : IDisposable
         catch (OperationCanceledException)
         {
             return cancellationToken.IsCancellationRequested ? BeamOutcome.Cancelled : BeamOutcome.TimedOut;
+        }
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+        {
+            // Disposed while waiting: the same as a cancel.
+            return BeamOutcome.Cancelled;
         }
         finally
         {
@@ -244,6 +253,9 @@ public sealed class BeamSender : IDisposable
 /// <summary>Finds beams of one app on the network and takes a file from one. Platform-free.</summary>
 public static class BeamReceiver
 {
+    // A sender that goes quiet this long mid-transfer ends the receive.
+    private static readonly TimeSpan StallLimit = TimeSpan.FromSeconds(30);
+
     /// <summary>This device's address on the local network; null when there is none (offline). Opens no connection: a UDP "connect" only picks the route.</summary>
     public static IPAddress? LocalAddress()
     {
@@ -268,15 +280,22 @@ public static class BeamReceiver
         if (LocalAddress()?.GetAddressBytes() is { } bytes)
             targets.Add(new IPAddress([bytes[0], bytes[1], bytes[2], 255]));
 
-        try
+        var sent = false;
+        foreach (var target in targets)
         {
-            foreach (var target in targets)
+            try
+            {
                 await udp.SendAsync(protocol.Ask, new IPEndPoint(target, protocol.DiscoveryPort), cancellationToken).ConfigureAwait(false);
+                sent = true;
+            }
+            catch (SocketException)
+            {
+                // Some networks refuse the limited broadcast; the subnet one may still work.
+            }
         }
-        catch (SocketException)
-        {
+
+        if (!sent)
             return found;
-        }
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(wait);
@@ -319,27 +338,32 @@ public static class BeamReceiver
             throw new BeamException(BeamFailure.Unreachable, ex);
         }
 
+        using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var token = stall.Token;
         try
         {
             var stream = client.GetStream();
             var magic = protocol.Magic;
             var header = new byte[magic.Length + 32];
-            await stream.ReadExactlyAsync(header, cancellationToken).ConfigureAwait(false);
+            stall.CancelAfter(StallLimit);
+            await stream.ReadExactlyAsync(header, token).ConfigureAwait(false);
             if (!header.AsSpan(0, magic.Length).SequenceEqual(magic))
                 throw new BeamException(BeamFailure.Damaged);
 
             var salt = header.AsMemory(magic.Length, 16).ToArray();
             var challenge = header.AsMemory(magic.Length + 16, 16).ToArray();
-            var key = await Task.Run(() => BeamProtocol.Key(code, salt), cancellationToken).ConfigureAwait(false);
-            await stream.WriteAsync(BeamProtocol.Proof(key, challenge), cancellationToken).ConfigureAwait(false);
+            var key = await Task.Run(() => BeamProtocol.Key(code, salt), token).ConfigureAwait(false);
+            await stream.WriteAsync(BeamProtocol.Proof(key, challenge), token).ConfigureAwait(false);
 
             var status = new byte[1];
-            await stream.ReadExactlyAsync(status, cancellationToken).ConfigureAwait(false);
+            stall.CancelAfter(StallLimit);
+            await stream.ReadExactlyAsync(status, token).ConfigureAwait(false);
             if (status[0] != 1)
                 throw new BeamException(BeamFailure.WrongCode);
 
             var meta = new byte[12 + 16 + 8];
-            await stream.ReadExactlyAsync(meta, cancellationToken).ConfigureAwait(false);
+            stall.CancelAfter(StallLimit);
+            await stream.ReadExactlyAsync(meta, token).ConfigureAwait(false);
             var length = BitConverter.ToInt64(meta, 28);
             if (length <= 0 || length > protocol.MaxBytes)
                 throw new BeamException(BeamFailure.Damaged);
@@ -348,7 +372,8 @@ public static class BeamReceiver
             var done = 0;
             while (done < cipher.Length)
             {
-                var read = await stream.ReadAsync(cipher.AsMemory(done, Math.Min(81920, cipher.Length - done)), cancellationToken).ConfigureAwait(false);
+                stall.CancelAfter(StallLimit);
+                var read = await stream.ReadAsync(cipher.AsMemory(done, Math.Min(81920, cipher.Length - done)), token).ConfigureAwait(false);
                 if (read == 0)
                     throw new BeamException(BeamFailure.Damaged);
 
@@ -356,20 +381,22 @@ public static class BeamReceiver
                 progress?.Report(done / (double)cipher.Length);
             }
 
-            var plain = new byte[cipher.Length];
             try
             {
+                // In place: the whole file is held once, not twice.
                 using var aes = new AesGcm(key, 16);
-                aes.Decrypt(meta.AsSpan(0, 12), cipher, meta.AsSpan(12, 16), plain);
+                aes.Decrypt(meta.AsSpan(0, 12), cipher, meta.AsSpan(12, 16), cipher);
             }
             catch (CryptographicException ex)
             {
                 throw new BeamException(BeamFailure.Damaged, ex);
             }
 
-            await File.WriteAllBytesAsync(destination, plain, cancellationToken).ConfigureAwait(false);
+            var partial = destination + ".part";
+            await File.WriteAllBytesAsync(partial, cipher, token).ConfigureAwait(false);
+            File.Move(partial, destination, true);
         }
-        catch (Exception ex) when (ex is IOException or SocketException or EndOfStreamException)
+        catch (Exception ex) when (ex is IOException or SocketException or EndOfStreamException or OutOfMemoryException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             throw new BeamException(BeamFailure.Damaged, ex);
         }

@@ -6,17 +6,19 @@ public sealed class LogAreaFilter
     /// <summary>The chip that shows every line.</summary>
     public const string All = "All";
 
-    private readonly IReadOnlyDictionary<string, string[]> _markers;
+    private readonly Dictionary<string, string[]> _markers;
+    private readonly string[] _areas;
 
     /// <param name="areas">Area name to the markers whose presence in a line puts it in that area; the order given is the order of the chips.</param>
     public LogAreaFilter(IEnumerable<KeyValuePair<string, string[]>> areas)
     {
-        _markers = new Dictionary<string, string[]>(areas, StringComparer.Ordinal);
-        Areas = [All, .. _markers.Keys];
+        var list = areas.ToList();
+        _markers = new Dictionary<string, string[]>(list, StringComparer.Ordinal);
+        _areas = [All, .. list.Select(a => a.Key).Distinct(StringComparer.Ordinal)];
     }
 
     /// <summary>Chip labels in display order, All first.</summary>
-    public IReadOnlyList<string> Areas { get; }
+    public IReadOnlyList<string> Areas => _areas;
 
     /// <summary>Every marker of every area: what a log reader must keep when it drops other lines.</summary>
     public IEnumerable<string> AllMarkers => _markers.Values.SelectMany(markers => markers);

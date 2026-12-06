@@ -63,11 +63,25 @@ public sealed class UpdateService(HttpClient http, AppLogger logger, UpdateOptio
 #elif WINDOWS
             Path.GetTempPath();
 #endif
-        var destination = Path.Combine(destinationDirectory, Path.GetFileName(update.DownloadUrl));
+        var destination = Path.Combine(destinationDirectory, Path.GetFileName(new Uri(update.DownloadUrl).AbsolutePath));
 
         var timer = Stopwatch.StartNew();
         await _downloader.DownloadAsync(update.DownloadUrl, destination, cancellationToken).ConfigureAwait(false);
         logger.LogEvent("update.downloaded", ("version", update.Version), ("path", destination), ("size_kb", new FileInfo(destination).Length / 1024), ("ms", timer.ElapsedMilliseconds));
+
+        // GitHub lists a hash for each asset: a download that does not match is never handed to the installer.
+        if (update.Sha256 is { } expected)
+        {
+            await using var file = File.OpenRead(destination);
+            var actual = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(file, cancellationToken).ConfigureAwait(false));
+            if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
+            {
+                file.Close();
+                File.Delete(destination);
+                logger.LogWarningEvent("update.hash_mismatch", ("version", update.Version));
+                throw new InvalidDataException("The downloaded installer does not match its published hash.");
+            }
+        }
 
         // The installer reports nothing back, so remember what was handed over and check it at the next launch.
         Preferences.Default.Set(PendingInstallKey, update.Version);
@@ -116,6 +130,8 @@ public sealed class UpdateService(HttpClient http, AppLogger logger, UpdateOptio
 #endif
     }
 
+    private static Version Normalize(Version version) => new(version.Major, version.Minor, Math.Max(version.Build, 0), Math.Max(version.Revision, 0));
+
     /// <summary>The version whose installer was started but is not what is running now, or null. Clears the note once that version is running.</summary>
     public string? FindIncompleteInstall()
     {
@@ -123,7 +139,7 @@ public sealed class UpdateService(HttpClient http, AppLogger logger, UpdateOptio
         if (pending.Length == 0)
             return null;
 
-        if (!Version.TryParse(pending, out var pendingVersion) || !Version.TryParse(AppVersionSource.Current, out var running) || running >= pendingVersion)
+        if (!Version.TryParse(pending, out var pendingVersion) || !Version.TryParse(AppVersionSource.Current, out var running) || Normalize(running) >= Normalize(pendingVersion))
         {
             Preferences.Default.Remove(PendingInstallKey);
             return null;

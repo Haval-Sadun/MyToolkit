@@ -197,7 +197,7 @@ The pure part is `ToolkitChecks` (platform-free, unit-tested); the default `Tool
 | Device transfer | `BeamProtocol` (tag, link scheme, port, code length), `BeamSender`, `BeamReceiver`, `BeamLink`: a file between two devices on one network, unlocked by a code (AES-GCM, PBKDF2); an app only receives beams of its own tag |
 | QR | `QrImage.Png(text)`, `IQrScanner` / `NoQrScanner` (the scanner itself stays in the app: camera code needs platform packages) |
 | Updates | `UpdateService` (GitHub releases, resumable download, install), `GithubReleaseChecker`, `ResumableDownloader`, `AppUpdate` |
-| Bubbles and marks | `Bubble` (a `BubbleView` with a tail shown over any control: `Bubble.Toggle(anchor)`, template via `Bubble.Template`), `MarkTrack` (marks on a slider-like track), `ShareToStarConverter` |
+| Bubbles and marks | `Bubble` (a `BubbleView` with a tail shown over any control: `Bubble.Toggle(anchor)`, template via `Bubble.Template`; `Bubble.Width`/`Bubble.Height` are optional and fit the content when unset), `MarkTrack` (marks on a slider-like track), `ShareToStarConverter` |
 | Disk cache | `DiskFileCache` (size-capped LRU file cache with retained entries and a writer for partial downloads) |
 | Text catalogs | `EnglishTextCatalog` (English message to resource key), `LogAreaFilter` (diagnostics area chips) |
 | Settings hub | `SettingsSection`, `SettingsHubViewModel`, `SettingsHubPage`, `SettingsSectionPage`, `SettingsSectionNavigator` |

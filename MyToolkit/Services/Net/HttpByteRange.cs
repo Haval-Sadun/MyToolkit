@@ -27,16 +27,31 @@ public static class HttpByteRange
         if (dash < 0)
             return (0, null, false);
 
-        var start = long.TryParse(spec[..dash], out var s) ? s : 0;
+        // "bytes=-500" is the last 500 bytes: carried as a negative start, resolved against the total by ResolveStart.
+        if (dash == 0)
+            return long.TryParse(spec[1..], out var last) && last > 0 ? (-last, null, true) : (0, null, false);
+
+        var start = long.TryParse(spec[..dash], out var s) && s >= 0 ? s : 0;
         long? end = long.TryParse(spec[(dash + 1)..], out var e) ? e : null;
         return (start, end, true);
     }
 
-    /// <summary>Sets status and headers for <c>[start, end]</c> of a <paramref name="total"/>-byte body and returns the clamped end byte.</summary>
+    /// <summary>The first byte to send: a suffix range (negative start) counts back from the end.</summary>
+    public static long ResolveStart(long start, long total) => start < 0 ? Math.Max(0, total + start) : start;
+
+    /// <summary>Sets status and headers for <c>[start, end]</c> of a <paramref name="total"/>-byte body and returns the clamped end byte, or -1 after answering 416 when the range cannot be served (send nothing more).</summary>
     /// <param name="contentType">What the body is; some players refuse <c>application/octet-stream</c> and others sniff the bytes.</param>
     public static long WriteHeaders(HttpListenerResponse response, string contentType, long start, long? requestedEnd, bool wasRanged, long total)
     {
+        start = ResolveStart(start, total);
         var end = Math.Min(requestedEnd ?? total - 1, total - 1);
+        if (start > end || start >= total)
+        {
+            response.StatusCode = 416;
+            response.ContentLength64 = 0;
+            response.AddHeader("Content-Range", $"bytes */{total}");
+            return -1;
+        }
 
         response.StatusCode = wasRanged ? 206 : 200;
         response.ContentType = contentType;

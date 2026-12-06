@@ -32,14 +32,17 @@ public static class Bubble
     private const double EdgeMargin = 8;
     private const double EndOverhang = 8;
 
+    /// <summary>The widest a bubble that fits its content gets, in dip.</summary>
+    public const double MaxAutoWidth = 360;
+
     /// <summary>Builds the bubble's content when the anchor is toggled; the content gets the anchor's binding context.</summary>
     public static readonly BindableProperty TemplateProperty = BindableProperty.CreateAttached("Template", typeof(DataTemplate), typeof(Bubble), null);
 
-    /// <summary>The bubble's width in dip.</summary>
-    public static readonly BindableProperty WidthProperty = BindableProperty.CreateAttached("Width", typeof(double), typeof(Bubble), 220d);
+    /// <summary>The bubble's width in dip; zero or less (the default) fits the content, up to <see cref="MaxAutoWidth"/> or the window's width.</summary>
+    public static readonly BindableProperty WidthProperty = BindableProperty.CreateAttached("Width", typeof(double), typeof(Bubble), -1d);
 
-    /// <summary>The height in dip of what the bubble shows (the tail comes on top of it).</summary>
-    public static readonly BindableProperty HeightProperty = BindableProperty.CreateAttached("Height", typeof(double), typeof(Bubble), 48d);
+    /// <summary>The height in dip of what the bubble shows (the tail comes on top of it); zero or less (the default) fits the content.</summary>
+    public static readonly BindableProperty HeightProperty = BindableProperty.CreateAttached("Height", typeof(double), typeof(Bubble), -1d);
 
     public static readonly BindableProperty AlignmentProperty = BindableProperty.CreateAttached("Alignment", typeof(BubbleAlignment), typeof(Bubble), BubbleAlignment.Center);
 
@@ -81,9 +84,9 @@ public static class Bubble
         Toggle(anchor, content, GetWidth(anchor), GetHeight(anchor), GetAlignment(anchor), unavailable);
     }
 
-    /// <summary>Opens the bubble over <paramref name="anchor"/> showing <paramref name="content"/>, or closes it when it is already open for this anchor. The content gets the anchor's binding context.</summary>
+    /// <summary>Opens the bubble over <paramref name="anchor"/> showing <paramref name="content"/>, or closes it when it is already open for this anchor. The content gets the anchor's binding context. A width or height of zero or less fits the content.</summary>
     /// <param name="unavailable">Runs when this platform cannot show the bubble (the volume icon falls back to mute).</param>
-    public static void Toggle(View anchor, View content, double width, double height, BubbleAlignment alignment = BubbleAlignment.Center, Action? unavailable = null)
+    public static void Toggle(View anchor, View content, double width = -1, double height = -1, BubbleAlignment alignment = BubbleAlignment.Center, Action? unavailable = null)
     {
         if (_owner == anchor)
         {
@@ -92,10 +95,10 @@ public static class Bubble
         }
 
         Hide(null);
-        var bubble = new BubbleView { Body = content, BindingContext = anchor.BindingContext, WidthRequest = width, HeightRequest = height + BubbleView.TailHeight };
+        var bubble = new BubbleView { Body = content, BindingContext = anchor.BindingContext };
         try
         {
-            if (!Attach(anchor, bubble, width, height + BubbleView.TailHeight, alignment))
+            if (!Attach(anchor, bubble, width, height, alignment))
             {
                 Release(bubble);
                 unavailable?.Invoke();
@@ -104,6 +107,8 @@ public static class Bubble
 
             _owner = anchor;
             _bubble = bubble;
+            // An anchor that leaves the screen takes its bubble with it, so no static keeps the page alive.
+            anchor.Unloaded += OnAnchorUnloaded;
         }
         catch (Exception ex)
         {
@@ -127,6 +132,8 @@ public static class Bubble
             ServiceHelper.GetSafe<AppLogger>()?.LogErrorEvent("ui.bubble_close_failed", ex);
         }
 
+        _owner.Unloaded -= OnAnchorUnloaded;
+
         // The content's bindings keep listening to their source; let go of them with the bubble.
         if (_bubble is not null)
             Release(_bubble);
@@ -136,11 +143,33 @@ public static class Bubble
         _owner = null;
     }
 
+    private static void OnAnchorUnloaded(object? sender, EventArgs e) => Hide(sender as View);
+
     private static void Release(BubbleView bubble)
     {
         bubble.BindingContext = null;
         bubble.Body = null;
         bubble.Handler?.DisconnectHandler();
+    }
+
+    // The size the bubble takes: the given one, or what the content needs (its width capped, then its height at that width). Needs the native view, so it runs after ToPlatform.
+    private static (double Width, double Height) Fit(BubbleView bubble, double width, double height, double windowWidth)
+    {
+        var fitHeight = height > 0 ? height + BubbleView.TailHeight : -1;
+        if (width > 0 && fitHeight > 0)
+        {
+            bubble.WidthRequest = width;
+            bubble.HeightRequest = fitHeight;
+            return (width, fitHeight);
+        }
+
+        var maxWidth = Math.Min(MaxAutoWidth, Math.Max(1, windowWidth - 2 * EdgeMargin));
+        var size = bubble.Measure(width > 0 ? width : maxWidth, fitHeight > 0 ? fitHeight : double.PositiveInfinity);
+        var fittedWidth = width > 0 ? width : Math.Min(Math.Ceiling(size.Width), maxWidth);
+        var fittedHeight = fitHeight > 0 ? fitHeight : Math.Ceiling(size.Height);
+        bubble.WidthRequest = fittedWidth;
+        bubble.HeightRequest = fittedHeight;
+        return (fittedWidth, fittedHeight);
     }
 
     // Above the anchor with the tail pointing at it; below it (no tail) when there is no room above.
@@ -180,13 +209,14 @@ public static class Bubble
         var anchorLeft = (anchorAt[0] - contentAt[0]) / density;
         var anchorTop = (anchorAt[1] - contentAt[1]) / density;
         var anchorWidth = anchorNative.Width / density;
+        var native = bubble.ToPlatform(context);
+        (width, height) = Fit(bubble, width, height, content.Width / density);
         var placed = Place(anchorLeft, anchorTop, anchorWidth, anchorNative.Height / density, content.Width / density, width, height, alignment);
 
         bubble.PointTailAt(anchorLeft + anchorWidth / 2 - placed.Left, width);
         if (!placed.Above)
             bubble.HideTail();
 
-        var native = bubble.ToPlatform(context);
         var layout = new global::Android.Widget.FrameLayout.LayoutParams((int)(width * density), (int)(height * density), global::Android.Views.GravityFlags.Top | global::Android.Views.GravityFlags.Left)
         {
             LeftMargin = (int)(placed.Left * density),
@@ -234,14 +264,15 @@ public static class Bubble
         if ((window?.Handler?.PlatformView as global::Microsoft.UI.Xaml.Window)?.Content is not global::Microsoft.UI.Xaml.Controls.Panel root || window.Handler.MauiContext is not { } context || anchor.Handler?.PlatformView is not global::Microsoft.UI.Xaml.FrameworkElement anchorNative)
             return false;
 
+        if (bubble.ToPlatform(context) is not global::Microsoft.UI.Xaml.FrameworkElement native)
+            return false;
+
         var at = anchorNative.TransformToVisual(root).TransformPoint(new global::Windows.Foundation.Point(0, 0));
+        (width, height) = Fit(bubble, width, height, root.ActualWidth);
         var placed = Place(at.X, at.Y, anchorNative.ActualWidth, anchorNative.ActualHeight, root.ActualWidth, width, height, alignment);
         bubble.PointTailAt(at.X + anchorNative.ActualWidth / 2 - placed.Left, width);
         if (!placed.Above)
             bubble.HideTail();
-
-        if (bubble.ToPlatform(context) is not global::Microsoft.UI.Xaml.FrameworkElement native)
-            return false;
 
         native.HorizontalAlignment = global::Microsoft.UI.Xaml.HorizontalAlignment.Left;
         native.VerticalAlignment = global::Microsoft.UI.Xaml.VerticalAlignment.Top;
