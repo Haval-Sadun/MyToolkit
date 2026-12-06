@@ -50,6 +50,7 @@ public partial class SwipeHint : ContentView
             return;
         }
 
+        Chip.StrokeShape = new Microsoft.Maui.Controls.Shapes.Rectangle();
         Chip.SetAppThemeColor(BackgroundColorProperty, Colors.Transparent, Colors.Transparent);
         Chip.WidthRequest = -1;
         Chip.HeightRequest = -1;
