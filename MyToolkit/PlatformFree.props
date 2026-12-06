@@ -18,6 +18,8 @@
     <PlatformFreeSource Include="Controls\Sheets\ToggleSheetViewModel.cs" />
     <PlatformFreeSource Include="Diagnostics\AppIdentity.cs" />
     <PlatformFreeSource Include="Diagnostics\Experiments.cs" />
+    <PlatformFreeSource Include="Gestures\SwipeGesture.cs" />
+    <PlatformFreeSource Include="Gestures\SwipeRules.cs" />
     <PlatformFreeSource Include="Hosting\ToolkitChecks.cs" />
     <PlatformFreeSource Include="Localization\LanguageCatalog.cs" />
     <PlatformFreeSource Include="Localization\Localizer.cs" />
