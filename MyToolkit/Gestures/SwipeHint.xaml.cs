@@ -3,7 +3,7 @@ using MyToolkit.Theme;
 namespace MyToolkit.Gestures;
 
 /// <summary>A glyph that appears at the edge a view is dragged away from, growing and solidifying as the swipe nears its commit point.</summary>
-/// <remarks>Colours come from the PrimaryContainer and OnPrimaryContainer <see cref="ThemeColors"/> tokens. The caller gives the physical side, so layout direction stays its decision.</remarks>
+/// <remarks>Colours come from the PrimaryContainer and OnPrimaryContainer <see cref="ThemeColors"/> tokens. The caller gives the physical side; the hint turns it into Start or End by its own flow direction.</remarks>
 public partial class SwipeHint : ContentView
 {
     /// <summary>A round chip behind the glyph; off for the glyph alone.</summary>
@@ -31,7 +31,9 @@ public partial class SwipeHint : ContentView
             return;
         }
 
-        HorizontalOptions = side == HintSide.Right ? LayoutOptions.End : LayoutOptions.Start;
+        // End and Start follow the flow direction; the side asked for is physical.
+        var rightToLeft = ((IVisualElementController)this).EffectiveFlowDirection.HasFlag(EffectiveFlowDirection.RightToLeft);
+        HorizontalOptions = (side == HintSide.Right) != rightToLeft ? LayoutOptions.End : LayoutOptions.Start;
         Glyph.Text = glyph;
         IsVisible = true;
         Opacity = progress;

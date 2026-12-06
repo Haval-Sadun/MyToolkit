@@ -100,6 +100,9 @@ public sealed class SwipeGesture
         return rising;
     }
 
+    /// <summary>Re-arms the tick, for a drag that is not a pan (the queue sheet) but shares the haptic.</summary>
+    public void ResetCross() => _crossed = false;
+
     private void Reset()
     {
         Axis = SwipeAxis.Undecided;
