@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="http://schemas.haval.dev/mytoolkit"
+             xmlns:controls="clr-namespace:MyToolkit.Backup"
+             x:Class="MyToolkit.Backup.BeamReceiveSheetView"
+             x:DataType="controls:BeamReceiveSheetViewModel">
+
+    <VerticalStackLayout Spacing="10" Padding="0,0,0,8">
+        <Label Text="{loc:Localize Toolkit_Backup_BeamReceiveBody}" FontSize="14" LineBreakMode="WordWrap" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextSecondaryColor}" />
+
+        <!-- The border turns red with the message under it. -->
+        <Border HeightRequest="52" Padding="16,0" StrokeThickness="1" BackgroundColor="Transparent" Stroke="{DynamicResource PopupBorderColor}">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="14" />
+            </Border.StrokeShape>
+            <Border.Triggers>
+                <DataTrigger TargetType="Border" Binding="{Binding HasCodeError}" Value="True">
+                    <Setter Property="Stroke" Value="{DynamicResource PopupDangerColor}" />
+                </DataTrigger>
+            </Border.Triggers>
+            <Entry Text="{Binding Code}" Placeholder="{loc:Localize Toolkit_Backup_BeamCodePlaceholder}" Keyboard="Numeric" MaxLength="6" FlowDirection="LeftToRight" BackgroundColor="Transparent" FontSize="16" VerticalOptions="Center" ReturnType="Next" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextColor}" PlaceholderColor="{DynamicResource EntryPlaceholderColor}" />
+        </Border>
+        <Label Text="{Binding CodeError}" IsVisible="{Binding HasCodeError}" FontSize="13" Margin="4,-4,4,0" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource PopupDangerColor}" />
+
+        <Border HeightRequest="52" Padding="16,0" StrokeThickness="1" BackgroundColor="Transparent" Stroke="{DynamicResource PopupBorderColor}">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="14" />
+            </Border.StrokeShape>
+            <Border.Triggers>
+                <DataTrigger TargetType="Border" Binding="{Binding HasAddressError}" Value="True">
+                    <Setter Property="Stroke" Value="{DynamicResource PopupDangerColor}" />
+                </DataTrigger>
+            </Border.Triggers>
+            <Entry Text="{Binding Address}" Placeholder="{loc:Localize Toolkit_Backup_BeamAddressPlaceholder}" Keyboard="Url" FlowDirection="LeftToRight" BackgroundColor="Transparent" FontSize="16" VerticalOptions="Center" ReturnType="Done" ReturnCommand="{Binding ConnectCommand}" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextColor}" PlaceholderColor="{DynamicResource EntryPlaceholderColor}" />
+        </Border>
+        <Label Text="{Binding AddressError}" IsVisible="{Binding HasAddressError}" FontSize="13" Margin="4,-4,4,0" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource PopupDangerColor}" />
+
+        <Button Text="{loc:Localize Toolkit_Backup_BeamConnect}" Command="{Binding ConnectCommand}" Margin="0,6,0,0" HeightRequest="48" CornerRadius="24" FontSize="16" Padding="16,0" FontFamily="{DynamicResource AppSemiBoldFamily}" BackgroundColor="{DynamicResource PrimaryColor}" TextColor="{DynamicResource OnPrimaryColor}" />
+    </VerticalStackLayout>
+</ContentView>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="http://schemas.haval.dev/mytoolkit"
+             xmlns:controls="clr-namespace:MyToolkit.Backup"
+             x:Class="MyToolkit.Backup.BackupReportSheetView"
+             x:DataType="controls:BackupReportSheetView">
+
+    <!-- OnPrimaryColor is put in Resources by the code-behind (palette-derived). -->
+    <ContentView.Resources>
+        <Button x:Key="Footer" Text="{loc:Localize Common_Done}" Command="{Binding DoneCommand}" HeightRequest="48" CornerRadius="24" FontSize="16" Padding="16,0" FontFamily="{DynamicResource AppSemiBoldFamily}" BackgroundColor="{DynamicResource PrimaryColor}" />
+    </ContentView.Resources>
+
+    <VerticalStackLayout Spacing="12">
+        <Label Text="{loc:Localize Toolkit_Backup_Report_Intro}" FontSize="14" LineBreakMode="WordWrap" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextSecondaryColor}" />
+
+        <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Rows}">
+            <BindableLayout.ItemTemplate>
+                <DataTemplate x:DataType="controls:BackupReportRow">
+                    <Border StrokeThickness="0" Padding="14,10" BackgroundColor="{DynamicResource BackgroundSecondaryColor}">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="16" />
+                        </Border.StrokeShape>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                            <Label Grid.Column="0" Text="{Binding Glyph}" FontFamily="MaterialIcons" FontSize="24" VerticalOptions="Center" TextColor="{DynamicResource PrimaryColor}" />
+                            <Label Grid.Column="1" Text="{Binding Label}" FontSize="15" VerticalOptions="Center" LineBreakMode="TailTruncation" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextColor}" />
+                            <Label Grid.Column="2" Text="{Binding Count}" FontSize="18" VerticalOptions="Center" FontFamily="{DynamicResource AppSemiBoldFamily}" TextColor="{DynamicResource TextColor}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </BindableLayout.ItemTemplate>
+        </VerticalStackLayout>
+
+        <Label Text="{Binding RestartNote}" FontSize="13" LineBreakMode="WordWrap" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextSecondaryColor}" />
+    </VerticalStackLayout>
+</ContentView>

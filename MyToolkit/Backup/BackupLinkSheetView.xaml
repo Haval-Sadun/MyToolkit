@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="http://schemas.haval.dev/mytoolkit"
+             xmlns:controls="clr-namespace:MyToolkit.Backup"
+             x:Class="MyToolkit.Backup.BackupLinkSheetView"
+             x:DataType="controls:BackupLinkSheetViewModel">
+
+    <VerticalStackLayout Spacing="10" Padding="0,0,0,8">
+        <Label Text="{loc:Localize Toolkit_Backup_LinkBody}" FontSize="14" LineBreakMode="WordWrap" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextSecondaryColor}" />
+
+        <!-- The border turns red with the message under it. -->
+        <Border HeightRequest="52" Padding="16,0" StrokeThickness="1" BackgroundColor="Transparent" Stroke="{DynamicResource PopupBorderColor}">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="14" />
+            </Border.StrokeShape>
+            <Border.Triggers>
+                <DataTrigger TargetType="Border" Binding="{Binding HasError}" Value="True">
+                    <Setter Property="Stroke" Value="{DynamicResource PopupDangerColor}" />
+                </DataTrigger>
+            </Border.Triggers>
+            <Entry Text="{Binding Link}" Placeholder="{loc:Localize Toolkit_Backup_LinkPlaceholder}" Keyboard="Url" FlowDirection="LeftToRight" BackgroundColor="Transparent" FontSize="16" VerticalOptions="Center" ReturnType="Done" ReturnCommand="{Binding ImportCommand}" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextColor}" PlaceholderColor="{DynamicResource EntryPlaceholderColor}" />
+        </Border>
+        <Label Text="{Binding Error}" IsVisible="{Binding HasError}" FontSize="13" Margin="4,-4,4,0" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource PopupDangerColor}" />
+
+        <Button Text="{loc:Localize Toolkit_Backup_LinkImport}" Command="{Binding ImportCommand}" Margin="0,6,0,0" HeightRequest="48" CornerRadius="24" FontSize="16" Padding="16,0" FontFamily="{DynamicResource AppSemiBoldFamily}" BackgroundColor="{DynamicResource PrimaryColor}" TextColor="{DynamicResource OnPrimaryColor}" />
+    </VerticalStackLayout>
+</ContentView>

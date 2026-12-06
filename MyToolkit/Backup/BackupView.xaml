@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="http://schemas.haval.dev/mytoolkit"
+             xmlns:tk="http://schemas.haval.dev/mytoolkit"
+             xmlns:settings="clr-namespace:MyToolkit.Backup"
+             x:Class="MyToolkit.Backup.BackupView"
+             x:DataType="settings:BackupViewModel">
+
+    <VerticalStackLayout>
+        <!-- Three ways to move a Library, each with when to use it. No account, no server of ours. -->
+        <VerticalStackLayout Spacing="2" Margin="0,12,0,0">
+            <Label Text="{loc:Localize Toolkit_Backup_SectionWifi}" FontSize="16" FontFamily="{DynamicResource AppSemiBoldFamily}" TextColor="{DynamicResource TextColor}" Margin="4,0" />
+            <Label Text="{loc:Localize Toolkit_Backup_SectionWifiHint}" FontSize="13" LineBreakMode="WordWrap" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextSecondaryColor}" Margin="4,0,4,6" />
+            <Border Style="{StaticResource SettingsCard}">
+                <VerticalStackLayout>
+                <tk:SettingsRow Icon="&#xe163;"
+                                Title="{loc:Localize Toolkit_Backup_Row_BeamSend}"
+                                Subtitle="{loc:Localize Toolkit_Backup_Row_BeamSendHint}"
+                                OpensSheet="True"
+                                Command="{Binding SendOverWifiCommand}" />
+                <BoxView Style="{StaticResource SettingsRowDivider}" />
+                <tk:SettingsRow Icon="&#xe2c4;"
+                                Title="{loc:Localize Toolkit_Backup_Row_BeamReceive}"
+                                Subtitle="{loc:Localize Toolkit_Backup_Row_BeamReceiveHint}"
+                                OpensSheet="True"
+                                Command="{Binding ReceiveOverWifiCommand}" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+
+        <VerticalStackLayout Spacing="2" Margin="0,24,0,0">
+            <Label Text="{loc:Localize Toolkit_Backup_SectionFile}" FontSize="16" FontFamily="{DynamicResource AppSemiBoldFamily}" TextColor="{DynamicResource TextColor}" Margin="4,0" />
+            <Label Text="{loc:Localize Toolkit_Backup_SectionFileHint}" FontSize="13" LineBreakMode="WordWrap" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextSecondaryColor}" Margin="4,0,4,6" />
+            <Border Style="{StaticResource SettingsCard}">
+                <VerticalStackLayout>
+                <tk:SettingsRow Icon="&#xe864;"
+                                Title="{loc:Localize Toolkit_Backup_Row_Backup}"
+                                Subtitle="{loc:Localize Toolkit_Backup_Row_BackupHint}"
+                                Command="{Binding BackUpLibraryCommand}" />
+                <BoxView Style="{StaticResource SettingsRowDivider}" />
+                <tk:SettingsRow Icon="&#xe80d;"
+                                Title="{loc:Localize Toolkit_Backup_Row_ShareBackup}"
+                                Subtitle="{loc:Localize Toolkit_Backup_Row_ShareBackupHint}"
+                                Command="{Binding ShareBackupCommand}" />
+                <BoxView Style="{StaticResource SettingsRowDivider}" />
+                <tk:SettingsRow Icon="&#xe2c4;"
+                                Title="{loc:Localize Toolkit_Backup_Row_Restore}"
+                                Subtitle="{loc:Localize Toolkit_Backup_Row_RestoreHint}"
+                                Command="{Binding ImportBackupCommand}" />
+                <BoxView Style="{StaticResource SettingsRowDivider}" IsVisible="{Binding HasPreviousLibrary}" />
+                <tk:SettingsRow Icon="&#xe889;"
+                                Title="{loc:Localize Toolkit_Backup_Row_RestorePrevious}"
+                                Subtitle="{loc:Localize Toolkit_Backup_Row_RestorePreviousHint}"
+                                IsVisible="{Binding HasPreviousLibrary}"
+                                Command="{Binding RestorePreviousLibraryCommand}" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+
+        <VerticalStackLayout Spacing="2" Margin="0,24,0,0">
+            <Label Text="{loc:Localize Toolkit_Backup_SectionLink}" FontSize="16" FontFamily="{DynamicResource AppSemiBoldFamily}" TextColor="{DynamicResource TextColor}" Margin="4,0" />
+            <Label Text="{loc:Localize Toolkit_Backup_SectionLinkHint}" FontSize="13" LineBreakMode="WordWrap" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextSecondaryColor}" Margin="4,0,4,6" />
+            <Border Style="{StaticResource SettingsCard}">
+                <VerticalStackLayout>
+                <tk:SettingsRow Icon="&#xe157;"
+                                Title="{loc:Localize Toolkit_Backup_Row_ImportLink}"
+                                Subtitle="{loc:Localize Toolkit_Backup_Row_ImportLinkHint}"
+                                OpensSheet="True"
+                                Command="{Binding ImportFromLinkCommand}" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </VerticalStackLayout>
+</ContentView>

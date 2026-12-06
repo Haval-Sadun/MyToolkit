@@ -1,8 +1,10 @@
 using System.Reflection;
 using System.Resources;
+using MyToolkit.Backup;
 using MyToolkit.Logging;
 using MyToolkit.Services.Errors;
 using MyToolkit.Services.Popups;
+using MyToolkit.ViewModels;
 
 namespace MyToolkit.Hosting;
 
@@ -50,6 +52,10 @@ public sealed class MyToolkitOptions
 
     public ToolkitAndroidOptions Android { get; } = new();
 
+    internal Type? BackupServiceType { get; private set; }
+
+    internal Type? BackupSectionType { get; private set; }
+
     internal Type? ErrorTextType { get; private set; }
 
     internal Type? ErrorToastType { get; private set; }
@@ -58,6 +64,16 @@ public sealed class MyToolkitOptions
 
     /// <summary>The app's own error copy. Without it, <see cref="LocalizedErrorTextProvider"/> speaks English and uses any <c>Toolkit_Error_*</c> string the app defines in <see cref="Strings"/> instead.</summary>
     public void UseErrorText<T>() where T : class, IErrorTextProvider => ErrorTextType = typeof(T);
+
+    /// <summary>Adds Backup and restore: the settings screen, the restore flow, beaming and link import, with the app's own <typeparamref name="T"/> (a <see cref="BackupService"/> subclass) doing what only the app knows. Needs the <c>Toolkit_Backup_*</c> strings (checked at startup, see <see cref="BackupKeys"/>).</summary>
+    public void UseBackup<T>() where T : BackupService => UseBackup<T, BackupSection>();
+
+    /// <summary>Like <see cref="UseBackup{T}"/>, with the app's own settings section (title, icon, place).</summary>
+    public void UseBackup<T, TSection>() where T : BackupService where TSection : BackupSection
+    {
+        BackupServiceType = typeof(T);
+        BackupSectionType = typeof(TSection);
+    }
 
     /// <summary>Replaces the default toast (swipe-dismissable, with a Details action).</summary>
     public void UseErrorToast<T>() where T : class, IErrorToastPresenter => ErrorToastType = typeof(T);

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="http://schemas.haval.dev/mytoolkit"
+             xmlns:controls="clr-namespace:MyToolkit.Backup"
+             x:Class="MyToolkit.Backup.BeamSendSheetView"
+             x:DataType="controls:BeamSendSheetViewModel">
+
+    <VerticalStackLayout Spacing="14" Padding="0,0,0,8">
+        <Label Text="{loc:Localize Toolkit_Backup_BeamHowTo}" FontSize="14" LineBreakMode="WordWrap" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextSecondaryColor}" />
+
+        <!-- White whatever the theme: scanners need dark on light. -->
+        <Border BackgroundColor="White" StrokeThickness="0" Padding="10" HorizontalOptions="Center" HeightRequest="184" WidthRequest="184">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="12" />
+            </Border.StrokeShape>
+            <Image Source="{Binding Qr}" Aspect="AspectFit" />
+        </Border>
+        <Label Text="{loc:Localize Toolkit_Backup_BeamOrType}" HorizontalOptions="Center" FontSize="13" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextSecondaryColor}" />
+
+        <!-- Digits and the address are never mirrored, whatever the language. -->
+        <Label Text="{Binding Code}" FlowDirection="LeftToRight" HorizontalOptions="Center" FontSize="48" CharacterSpacing="6" FontFamily="{DynamicResource AppSemiBoldFamily}" TextColor="{DynamicResource PrimaryColor}" />
+        <Label Text="{Binding Address}" FlowDirection="LeftToRight" HorizontalOptions="Center" FontSize="13" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextSecondaryColor}" />
+        <ActivityIndicator IsRunning="True" HeightRequest="24" WidthRequest="24" HorizontalOptions="Center" Color="{DynamicResource PrimaryColor}" />
+        <Label Text="{Binding Status}" HorizontalOptions="Center" HorizontalTextAlignment="Center" FontSize="15" FontFamily="{DynamicResource AppSemiBoldFamily}" TextColor="{DynamicResource TextColor}" />
+        <Button Text="{loc:Localize Toolkit_Backup_BeamStop}" Command="{Binding StopCommand}" HeightRequest="48" CornerRadius="24" FontSize="16" Padding="16,0" FontFamily="{DynamicResource AppSemiBoldFamily}" BackgroundColor="{DynamicResource BackgroundSecondaryColor}" TextColor="{DynamicResource TextColor}" />
+    </VerticalStackLayout>
+</ContentView>

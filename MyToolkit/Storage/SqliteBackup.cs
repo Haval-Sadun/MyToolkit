@@ -16,14 +16,14 @@ public sealed record BackupContents(BackupManifest Manifest, string PrefsJson);
 /// <summary>The resource keys an <see cref="InvalidBackupException"/> carries; an app translates them (the exception's own message is English).</summary>
 public static class BackupErrorKeys
 {
-    public const string NotBackup = "Backup_Err_NotBackup";
-    public const string Format = "Backup_Err_Format";
-    public const string Newer = "Backup_Err_Newer";
-    public const string NoDatabase = "Backup_Err_NoLibrary";
-    public const string Mismatch = "Backup_Err_Mismatch";
-    public const string Damaged = "Backup_Err_Damaged";
-    public const string TooLarge = "Backup_Err_TooLarge";
-    public const string Old = "Backup_Err_Old";
+    public const string NotBackup = "Toolkit_Backup_Err_NotBackup";
+    public const string Format = "Toolkit_Backup_Err_Format";
+    public const string Newer = "Toolkit_Backup_Err_Newer";
+    public const string NoDatabase = "Toolkit_Backup_Err_NoDatabase";
+    public const string Mismatch = "Toolkit_Backup_Err_Mismatch";
+    public const string Damaged = "Toolkit_Backup_Err_Damaged";
+    public const string TooLarge = "Toolkit_Backup_Err_TooLarge";
+    public const string Old = "Toolkit_Backup_Err_Old";
 }
 
 /// <summary>The file is not a backup this app can use; the message is English and safe to show, <see cref="ResourceKey"/> names its translation (see <see cref="BackupErrorKeys"/>).</summary>

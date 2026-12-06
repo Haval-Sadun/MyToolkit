@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.LifecycleEvents;
+using MyToolkit.Backup;
 using MyToolkit.Controls;
 using MyToolkit.Diagnostics;
 using MyToolkit.Localization;
@@ -12,6 +13,7 @@ using MyToolkit.Services.Errors;
 using MyToolkit.Services.Navigation;
 using MyToolkit.Services.Net;
 using MyToolkit.Services.Popups;
+using MyToolkit.ViewModels;
 using UXDivers.Popups.Maui;
 
 namespace MyToolkit.Hosting;
@@ -78,7 +80,22 @@ public static class MyToolkitHostingExtensions
         if (options.Strings is not null && !StringsLoad(options.Strings))
             problems.Add("options.Strings has no resources: check the base name (namespace + file name, no .resx) and the assembly.");
 
+        if (options.BackupServiceType is not null && options.Strings is not null)
+            ToolkitChecks.StringKeys(problems, key => HasString(options.Strings, key), BackupKeys.Required, "Backup (UseBackup)");
+
         ToolkitChecks.ThrowIfAny(problems);
+    }
+
+    private static bool HasString(System.Resources.ResourceManager strings, string key)
+    {
+        try
+        {
+            return strings.GetString(key, CultureInfo.InvariantCulture) is not null;
+        }
+        catch (System.Resources.MissingManifestResourceException)
+        {
+            return false;
+        }
     }
 
     private static bool StringsLoad(System.Resources.ResourceManager strings)
@@ -109,6 +126,16 @@ public static class MyToolkitHostingExtensions
 #endif
         services.TryAddSingleton<InlinePanes>();
         services.TryAddSingleton<SettingsSectionNavigator>();
+        if (options.BackupServiceType is { } backup)
+        {
+            services.TryAddSingleton(backup);
+            services.TryAddSingleton(provider => (BackupService)provider.GetRequiredService(backup));
+            services.TryAddSingleton<BackupRestoreFlow>();
+            services.TryAddSingleton<BeamLinkHandler>();
+            services.AddSingleton(typeof(SettingsSection), options.BackupSectionType!);
+            services.AddSingleton<IMauiInitializeService, BackupStartup>();
+        }
+
         services.TryAddSingleton(provider => new LogExporter(provider.GetRequiredService<AppLogger>(), options.LogExport ?? new LogExporterOptions(options.AppName!, Array.Empty<string>(), Array.Empty<string>())));
     }
 
@@ -121,6 +148,12 @@ public static class MyToolkitHostingExtensions
         if (options.Android.SnackbarAnchor is { } anchor)
             Platforms.Android.AndroidSnackbar.AnchorResolver = anchor;
 #endif
+    }
+
+    /// <summary>Attaches the incoming-backup handlers once the container exists.</summary>
+    private sealed class BackupStartup : IMauiInitializeService
+    {
+        public void Initialize(IServiceProvider provider) => _ = BackupIntake.AttachAsync(provider);
     }
 
     /// <summary>Runs once the container exists: what only the finished registrations can show.</summary>

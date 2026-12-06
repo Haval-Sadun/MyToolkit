@@ -39,6 +39,7 @@
 	<ItemGroup Condition="'$(TargetFramework)' != 'net11.0'">
 		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
 		<PackageReference Include="UXDivers.Popups.Maui" Version="0.9.4" />
+		<PackageReference Include="CommunityToolkit.Maui" Version="17.0.0" />
 	</ItemGroup>
 
 	<!-- The fonts every app gets: registered by UseMyToolkit through AddEmbeddedResourceFont. -->

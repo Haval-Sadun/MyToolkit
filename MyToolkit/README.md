@@ -211,6 +211,85 @@ The pure part is `ToolkitChecks` (platform-free, unit-tested); the default `Tool
 
 The platform-free subset (the files listed in `PlatformFree.props`) compiles for plain `net11.0`, so a Core project can use `AppLogger`, `Localizer`, the storage and concurrency types, and test them without MAUI.
 
+## Backup and restore
+
+One opt-in feature: back up the app's SQLite database and settings to a zip, restore it (add to the data or replace it), send it over Wi-Fi, share it, or import it from a link or another app.
+
+1. Inherit `BackupService` and override what only the app knows: `DatabasePath`, `BeamProtocol` (tag and link scheme; keep them once shipped), `PreferenceKeys`, `CurrentSchemaVersion`, `OpenConnection`, `Upgrade`, `IsBusy`, `ClearPools`. Override `CanMerge` and `MergeAsync` to offer "add to my data" (it returns rows for the report); without them only Replace is offered.
+2. `o.UseBackup<MyBackup>()` in `UseMyToolkit` registers the service, the flow and the settings section. Add the `Toolkit_Backup_*` strings (`BackupKeys.Required`) to the app resources: a missing one fails at startup with the list.
+3. At launch, before the database opens: `services.GetRequiredService<BackupService>().ApplyCommittedRestore()`.
+4. Android: put `[IntentFilter]`s for zip files and the beam scheme on `MainActivity` (the manifest comes from the app's own class) and call `IncomingBackupReader.Handle(this, intent, scheme)` in `OnCreate` (fresh start only) and `OnNewIntent`.
+
+Example (a notes app with its own EF Core / SQLite database):
+
+```csharp
+public sealed class NotesBackupService(AppLogger logger, IDbContextFactory<NotesDbContext> database) : BackupService(logger)
+{
+    public static string DatabaseFile => Path.Combine(FileSystem.AppDataDirectory, "notes.sqlite3");
+
+    public override string DatabasePath => DatabaseFile;
+
+    // Tag and scheme are the wire format: never change them after release.
+    public override BeamProtocol BeamProtocol { get; } = new("NTB", "notesbeam");
+
+    protected override IReadOnlyList<PreferenceKey> PreferenceKeys { get; } = [new("theme", PreferenceKind.Text), new("font.size", PreferenceKind.Int)];
+
+    protected override int CurrentSchemaVersion => NotesSchema.CurrentVersion;
+
+    protected override DbConnection OpenConnection(string path, bool readOnly) => new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
+
+    protected override void Upgrade(DbConnection connection) => NotesSchema.Upgrade((SqliteConnection)connection);
+
+    protected override bool IsBusy(DbException exception) => exception is SqliteException { SqliteErrorCode: 5 or 6 };
+
+    protected override void ClearPools() => SqliteConnection.ClearAllPools();
+
+    // Optional: without these two, only Replace is offered.
+    public override bool CanMerge => true;
+
+    protected override async Task<BackupMergeResult> MergeAsync(string preparedPath, CancellationToken cancellationToken)
+    {
+        var added = await NotesMerger.MergeAsync(database, preparedPath, cancellationToken);
+        return new([new("", "Report_Notes", added.Notes), new("", "Report_Tags", added.Tags)]);
+    }
+}
+```
+
+```csharp
+// MauiProgram
+builder.UseMyToolkit(options =>
+{
+    // ...
+    options.UseBackup<NotesBackupService>();
+});
+builder.Services.AddDbContextFactory<NotesDbContext>(o => o.UseSqlite($"Data Source={NotesBackupService.DatabaseFile}"));
+
+// First thing at launch, before the database is opened
+services.GetRequiredService<BackupService>().ApplyCommittedRestore();
+
+// Android MainActivity
+[IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataMimeTypes = ["application/zip", "application/x-zip-compressed"])]
+[IntentFilter([Intent.ActionSend], Categories = [Intent.CategoryDefault], DataMimeTypes = ["application/zip", "application/x-zip-compressed"])]
+[IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataScheme = "notesbeam")]
+public class MainActivity : ToolkitActivity
+{
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        if (savedInstanceState is null)
+            IncomingBackupReader.Handle(this, Intent, "notesbeam");
+    }
+
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        IncomingBackupReader.Handle(this, intent, "notesbeam");
+    }
+}
+```
+
+The report row is `(icon glyph, the app's resource key for the label, count)`; rows with a count of 0 are hidden.
+
 ## Swipe gestures
 
 A swipe that follows the finger and then skips, dismisses or snaps back (a player page, a mini player, a card) is one control, `tk:SwipeArea`. The page binds properties and handles events; there is no pan handler in its code-behind.

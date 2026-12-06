@@ -92,6 +92,14 @@ public static class ToolkitChecks
         Check(nameof(palette.Danger), palette.Danger);
     }
 
+    /// <summary>A feature that reads strings by key needs them all in the app's resources: one message names every missing key.</summary>
+    public static void StringKeys(List<string> problems, Func<string, bool> hasKey, IEnumerable<string> keys, string feature)
+    {
+        var missing = keys.Where(key => !hasKey(key)).ToArray();
+        if (missing.Length > 0)
+            problems.Add($"{feature} needs {missing.Length} string(s) missing from the app resources (AppStrings.resx): {string.Join(", ", missing)}.");
+    }
+
     /// <summary>The toolkit registers these itself; a second registration by the app would silently replace or shadow it.</summary>
     public static void NoDuplicates(List<string> problems, IEnumerable<Type> toolkitOwned, Func<Type, int> registrations)
     {

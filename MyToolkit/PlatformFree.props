@@ -1,6 +1,12 @@
 <Project>
   <!-- Every source file of the platform-free (net11.0) build of MyToolkit. A file is listed only when it needs no MAUI type: anything new is MAUI-only until it is added here, so a platform build never breaks the net11.0 one. -->
   <ItemGroup>
+    <PlatformFreeSource Include="Backup\BackupKeys.cs" />
+    <PlatformFreeSource Include="Backup\BackupLink.cs" />
+    <PlatformFreeSource Include="Backup\BackupMergeResult.cs" />
+    <PlatformFreeSource Include="Backup\BackupServiceBase.cs" />
+    <PlatformFreeSource Include="Backup\IncomingBackup.cs" />
+    <PlatformFreeSource Include="Backup\IncomingBeam.cs" />
     <PlatformFreeSource Include="Behaviors\DragDismissRules.cs" />
     <PlatformFreeSource Include="Collections\BatchedFill.cs" />
     <PlatformFreeSource Include="Collections\BulkObservableCollection.cs" />
