@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Windows.Input;
+using MyToolkit.Gestures;
 using MyToolkit.Theme;
 
 namespace MyToolkit.Behaviors;
@@ -34,11 +34,11 @@ public sealed class DragToDismissBehavior : Behavior<View>
     public static readonly BindableProperty ExtentProperty = BindableProperty.Create(nameof(Extent), typeof(double), typeof(DragToDismissBehavior), 0d);
 
     private readonly PanGestureRecognizer _pan = new();
-    private readonly PanVelocityTracker _velocity = new();
     private View? _held;
     private double _distance;
     private bool _settling;
     private bool _started;
+    private SwipeGesture? _gesture;
 
     /// <summary>What moves with the finger; null means the held view.</summary>
     public View? Target
@@ -175,7 +175,14 @@ public sealed class DragToDismissBehavior : Behavior<View>
         base.OnPropertyChanged(propertyName);
         if (propertyName is nameof(CloseProgress) or nameof(MinimumCloseDistance) or nameof(FlingVelocity) or nameof(MinimumFlingDistance))
             _rules = null;
+        else if (propertyName is nameof(StartDistance))
+            _gesture = null;
     }
+
+    // The shared swipe state decides the axis once and keeps it, so a drag that began the other way never turns into this one.
+    private SwipeGesture Gesture => _gesture ??= new(new SwipeRules(AxisLockDistance: Math.Max(StartDistance, 1)));
+
+    private SwipeAxis DragAxis => Vertical ? SwipeAxis.Vertical : SwipeAxis.Horizontal;
 
     private bool Vertical => Direction is DragDirection.Down or DragDirection.Up;
 
@@ -204,10 +211,10 @@ public sealed class DragToDismissBehavior : Behavior<View>
         if (_settling || !IsEnabled || (Target ?? _held) is not { } view)
             return;
 
-        switch (e.StatusType)
+        var gesture = Gesture;
+        switch (gesture.Update(e))
         {
-            case GestureStatus.Started:
-                _velocity.Reset();
+            case SwipeStep.Started:
                 _distance = 0;
                 _started = false;
                 if (StartDistance <= 0)
@@ -215,27 +222,26 @@ public sealed class DragToDismissBehavior : Behavior<View>
 
                 break;
 
-            case GestureStatus.Running:
-                var along = Along(e.TotalX, e.TotalY);
-                // Not a drag yet: too short, or more across than along.
-                if (!_started && (along < StartDistance || along <= Math.Abs(Vertical ? e.TotalX : e.TotalY)))
+            case SwipeStep.Moved:
+                var along = Along(gesture.X, gesture.Y);
+                // Not a drag yet: too short, or decided to go another way.
+                if (!_started && (along < StartDistance || (StartDistance > 0 && gesture.Axis != DragAxis)))
                     break;
 
                 if (!_started)
                     Begin(view);
 
                 _distance = Math.Max(0, along);
-                _velocity.Add(_distance, Stopwatch.GetTimestamp());
                 Place(view, _distance);
                 var extent = ExtentOf(view);
                 DragChanged?.Invoke(this, new DragToDismissEventArgs(_distance, DragDismissRules.Fraction(_distance, extent), Rules.HasReachedClose(_distance, extent)));
                 break;
 
-            // The release event often reports no distance on Android, so the last position seen while dragging decides.
-            case GestureStatus.Completed:
-            case GestureStatus.Canceled:
+            // The release event often reports no distance on Android; the gesture keeps the last position seen.
+            case SwipeStep.Released:
+            case SwipeStep.Canceled:
                 if (_started)
-                    await FinishAsync(view, Math.Max(_distance, Along(e.TotalX, e.TotalY)));
+                    await FinishAsync(view, Math.Max(_distance, Along(gesture.Release.X, gesture.Release.Y)), Sign * (Vertical ? gesture.Release.VelocityY : gesture.Release.VelocityX));
 
                 break;
         }
@@ -253,13 +259,12 @@ public sealed class DragToDismissBehavior : Behavior<View>
         DragStarted?.Invoke(this, EventArgs.Empty);
     }
 
-    private async Task FinishAsync(View view, double distance)
+    private async Task FinishAsync(View view, double distance, double velocity)
     {
         _settling = true;
         try
         {
             var extent = ExtentOf(view);
-            var velocity = _velocity.Velocity(Stopwatch.GetTimestamp(), Stopwatch.Frequency);
             if (Rules.ShouldDismiss(distance, velocity, extent))
             {
                 var goal = Math.Max(extent, distance);
