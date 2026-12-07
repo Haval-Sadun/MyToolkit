@@ -62,6 +62,8 @@ public static class MyToolkitHostingExtensions
         if (options.CrashTrail)
             CrashHooks.InstallTrail();
 
+        EditorTouch.Apply();
+
         if (options.FlatEntries)
             EntryChrome.Apply();
 
