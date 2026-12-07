@@ -1,10 +1,12 @@
 using MyToolkit.Logging;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Quic;
 
 namespace MyToolkit.Services.Net;
 
 /// <summary>Sends requests over HTTP/3 (QUIC) or TCP, whichever the network lets through (some company VPNs reset TCP but let QUIC through), and retries once on a pooled connection the server had already closed. Wrap the transport with it; see <see cref="ResilientHttp"/>.</summary>
+// Expected failures (QUIC probe timeouts, stale connections) are handled here; NonUserCode keeps the debugger from breaking on them and freezing the app.
 public sealed class ResilientHttpHandler : DelegatingHandler
 {
     private readonly ResilientHttpOptions _options;
@@ -16,6 +18,7 @@ public sealed class ResilientHttpHandler : DelegatingHandler
         _quicTransport = _options.QuicTransport is null ? null : new HttpMessageInvoker(_options.QuicTransport, disposeHandler: false);
     }
 
+    [DebuggerNonUserCode]
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (!CanTryQuic(request))
@@ -29,6 +32,7 @@ public sealed class ResilientHttpHandler : DelegatingHandler
     }
 
     // A pooled connection the server closed while idle fails with "response ended prematurely" before any byte came back: sending it once more on a fresh connection is safe for a request that can be replayed.
+    [DebuggerNonUserCode]
     private async Task<HttpResponseMessage> SendRetryingStaleConnectionAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         try
@@ -54,6 +58,7 @@ public sealed class ResilientHttpHandler : DelegatingHandler
         && request.RequestUri is { IsAbsoluteUri: true, Scheme: "https" }
         && (_options.ShouldTryQuic?.Invoke(request) ?? true);
 
+    [DebuggerNonUserCode]
     private async Task<HttpResponseMessage> QuicThenTcpAsync(HttpRequestMessage request, string host, CancellationToken cancellationToken)
     {
         var tcpRequest = Clone(request);
@@ -79,6 +84,7 @@ public sealed class ResilientHttpHandler : DelegatingHandler
     }
 
     // Switch off (or QUIC paused for this site): TCP first; if it fails QUIC gets a try, and when that works the app is told.
+    [DebuggerNonUserCode]
     private async Task<HttpResponseMessage> TcpThenQuicAsync(HttpRequestMessage request, string host, bool enabled, CancellationToken cancellationToken)
     {
         var quicRequest = Clone(request);
@@ -106,6 +112,7 @@ public sealed class ResilientHttpHandler : DelegatingHandler
         }
     }
 
+    [DebuggerNonUserCode]
     private async Task<HttpResponseMessage> SendQuicAsync(HttpRequestMessage request, string host, CancellationToken cancellationToken)
     {
         request.Version = HttpVersion.Version30;
