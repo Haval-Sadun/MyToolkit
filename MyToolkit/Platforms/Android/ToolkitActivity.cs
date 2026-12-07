@@ -1,15 +1,22 @@
 using Android.OS;
 using Android.Views;
+using AndroidX.Activity;
 using MyToolkit.Controls;
+using MyToolkit.Services.Popups;
 
 namespace MyToolkit.Platforms.Android;
 
 /// <summary>The base of an app's MainActivity: Shell's tab bar gets its system-bar inset, sideways drags over a SegmentedControl are followed before any child can take them, and <see cref="IntentSenderLauncher"/> gets its results. UseMyToolkit checks that the activity derives from it.</summary>
 public abstract class ToolkitActivity : MauiAppCompatActivity
 {
+    private PopupBackCallback? _popupBack;
+
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        // Back closes an open sheet or dialog first; the page under it never sees that press.
+        _popupBack = new PopupBackCallback();
+        OnBackPressedDispatcher.AddCallback(this, _popupBack);
         // Android 15/16 edge-to-edge leaves Shell's TabBar unpadded against the system nav bar otherwise: MAUI never applies that inset to the native BottomNavigationView itself.
         ShellTabBarInsetFix.Install(this);
     }
@@ -31,6 +38,8 @@ public abstract class ToolkitActivity : MauiAppCompatActivity
     {
         // Unloaded is not guaranteed on teardown; an open Bubble would keep this activity's views alive.
         Bubble.Hide(null);
+        _popupBack?.Detach();
+        _popupBack = null;
         ShellTabBarInsetFix.Uninstall(this);
 
         // A rotation or theme change recreates the activity and the result still arrives; only a real finish drops it.
@@ -46,5 +55,20 @@ public abstract class ToolkitActivity : MauiAppCompatActivity
             return;
 
         base.OnActivityResult(requestCode, resultCode, data);
+    }
+
+    private sealed class PopupBackCallback : OnBackPressedCallback
+    {
+        public PopupBackCallback() : base(PopupPresenter.AnyOpen) => PopupPresenter.OpenChanged += Sync;
+
+        public void Detach()
+        {
+            PopupPresenter.OpenChanged -= Sync;
+            Remove();
+        }
+
+        public override void HandleOnBackPressed() => PopupPresenter.TryCloseTop();
+
+        private void Sync() => Enabled = PopupPresenter.AnyOpen;
     }
 }

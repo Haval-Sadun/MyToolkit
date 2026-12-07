@@ -25,6 +25,9 @@ public abstract class ToolkitPage : ContentPage
     /// </summary>
     protected virtual bool DisposeViewModelOnPop => false;
 
+    /// <summary>An open sheet or dialog closes before the page does.</summary>
+    protected override bool OnBackButtonPressed() => Services.Popups.PopupPresenter.TryCloseTop() || base.OnBackButtonPressed();
+
     /// <summary>
     /// Input row to keep above the soft keyboard. When non-null, on Android the
     /// window is switched to <c>AdjustNothing</c> while the page is visible (so the

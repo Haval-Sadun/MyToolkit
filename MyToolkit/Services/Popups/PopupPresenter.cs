@@ -16,6 +16,23 @@ namespace MyToolkit.Services.Popups;
 public sealed class PopupPresenter : IPopupPresenter
 {
     private static IPopupService Service => IPopupService.Current;
+    private static readonly List<PopupPage> Open = [];
+
+    /// <summary>True while a popup that waits for a result is on screen; the platform back handler uses it to close the popup before the page under it.</summary>
+    internal static bool AnyOpen => Open.Count > 0;
+
+    /// <summary>Raised on the UI thread when <see cref="AnyOpen"/> changes.</summary>
+    internal static event Action? OpenChanged;
+
+    /// <summary>Closes the topmost open popup (as a dismiss); false when none is open. A page in a modal window calls it first from OnBackButtonPressed, since the activity-level back handler never sees that press.</summary>
+    public static bool TryCloseTop()
+    {
+        if (Open.Count == 0)
+            return false;
+
+        _ = PopQuietlyAsync(Open[^1]);
+        return true;
+    }
 
     // ── Transient notifications ─────────────────────────────────────────────
 
@@ -213,6 +230,8 @@ public sealed class PopupPresenter : IPopupPresenter
         }
 
         Service.PopupPopped += OnPopped;
+        Open.Add(popup);
+        OpenChanged?.Invoke();
         try
         {
             PopupTheme.Refresh();
@@ -224,6 +243,8 @@ public sealed class PopupPresenter : IPopupPresenter
         finally
         {
             Service.PopupPopped -= OnPopped;
+            Open.Remove(popup);
+            OpenChanged?.Invoke();
         }
     }
 }
