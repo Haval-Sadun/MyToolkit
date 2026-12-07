@@ -1,5 +1,5 @@
 using Microsoft.Maui.Controls.Shapes;
-using MyToolkit.Behaviors;
+using MyToolkit.Gestures;
 using UXDivers.Popups.Maui;
 using UXDivers.Popups.Services;
 
@@ -13,7 +13,19 @@ internal sealed class SheetPopup : PopupPage
     private const double ContentPadding = 20;
     private const double HandleRowHeight = 28;
 
-    private readonly DragToDismissBehavior _dragToClose = new();
+    // Hold the header and drag down, as in Flutter: the sheet follows, the backdrop fades, and past half (or flung) it closes.
+    private readonly DragArea _dragToClose = new()
+    {
+        DismissInstead = true,
+        DismissDirections = DragDirection.Down,
+        AxisLockDistance = 1,
+        CommitShare = 0.5,
+        MinimumCommitDistance = 0,
+        FlickVelocity = 700,
+        MinimumFlickDistance = 8,
+        FollowRatio = 1,
+        DragFade = 0,
+    };
     private Color? _backdrop;
     private double _backdropLeft = 1;
     private readonly View? _focusTarget;
@@ -62,7 +74,8 @@ internal sealed class SheetPopup : PopupPage
             header.Add(label, 0, 1);
         }
 
-        header.Behaviors.Add(_dragToClose);
+        _dragToClose.Source = header;
+        header.Add(_dragToClose, 0, 0);
         grid.Add(header, 0, 0);
 
         var maxHeight = DeviceDisplay.MainDisplayInfo.Height / DeviceDisplay.MainDisplayInfo.Density * MaxHeightFraction;
@@ -101,11 +114,10 @@ internal sealed class SheetPopup : PopupPage
             _card.WidthRequest = MaxWidth;
         }
 
-        // Hold the header and drag down, as in Flutter: the sheet follows, the backdrop fades, and past half (or flung) it closes.
-        _dragToClose.Target = _card;
+        _dragToClose.DismissTarget = _card;
         _dragToClose.DragChanged += OnDragChanged;
-        _dragToClose.Settled += OnDragSettled;
-        _dragToClose.Dismissed += OnDragDismissed;
+        _dragToClose.DragSettled += OnDragSettled;
+        _dragToClose.DragCommitted += OnDragDismissed;
 
         this.SetDynamicResource(BackgroundColorProperty, "PopupBackdropColor");
         CloseWhenBackgroundIsClicked = true;
@@ -146,12 +158,12 @@ internal sealed class SheetPopup : PopupPage
     // No top padding: the handle row is tall enough to hold, and sits where the padding used to be.
     private Thickness CardPadding(double imeDip) => new(ContentPadding, 0, ContentPadding, ContentPadding + (imeDip > 0 ? 0 : _bottomInset));
 
-    private void OnDragChanged(object? sender, DragToDismissEventArgs e) => SetBackdrop(1 - e.Fraction);
+    private void OnDragChanged(object? sender, DragProgressEventArgs e) => SetBackdrop(1 - e.Fraction);
 
-    private void OnDragSettled(object? sender, EventArgs e) => SetBackdrop(1);
+    private void OnDragSettled(object? sender, DragKind e) => SetBackdrop(1);
 
     // Gone already: the pop's own slide-out must not draw the card again.
-    private void OnDragDismissed(object? sender, EventArgs e)
+    private void OnDragDismissed(object? sender, DragKind e)
     {
         _card.IsVisible = false;
         _ = IPopupService.Current.PopAsync(this);
@@ -239,8 +251,8 @@ internal sealed class SheetPopup : PopupPage
     public override void OnDisappearing()
     {
         _dragToClose.DragChanged -= OnDragChanged;
-        _dragToClose.Settled -= OnDragSettled;
-        _dragToClose.Dismissed -= OnDragDismissed;
+        _dragToClose.DragSettled -= OnDragSettled;
+        _dragToClose.DragCommitted -= OnDragDismissed;
         // A dismissed form (tap outside, back) must not leave the soft keyboard up with nothing to type into.
         _focusTarget?.Unfocus();
         HideSoftKeyboard();

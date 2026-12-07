@@ -191,7 +191,7 @@ The pure part is `ToolkitChecks` (platform-free, unit-tested); the default `Tool
 | Navigation | `Navigator`, `TransientPageNavigation`, `MainShell`, `AdaptiveMasterDetailView`, `InlinePanes`, `PaneNavigator<TKey>`, `PaneSelection<TKey>`, `PaneScope`, `IInlineHostable` |
 | Popups and toasts | `IPopupPresenter`, `PopupTheme`, `PopupPalette`, `AppToast`, bottom sheets (`ChooseAsync`, `ToggleAsync`, `PickActionAsync`, `RunActionAsync`) |
 | Controls | `IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `SettingsScaffold`, `DetailHeader`, `DetailTopBar`, `EmptyStateView`, `BarChartView`, `ProgressRing`, `PercentBar`, `SkeletonView`, `LazyView`, `FitRowLayout`, `FixedCellGridView`, `EdgeFade` |
-| Gestures | `SwipeArea` (see Swipe gestures), `SwipeGesture`, `SwipeRules`, `SwipeAnimator`, `PropertyChangeWait` |
+| Gestures | `DragArea` (every swipe and drag, see Swipes and drags), `DragRules` (its numbers, `DragGesture` and the velocity tracker), `PropertyChangeWait` |
 | Networking | `ResilientHttp.Create()` (an `HttpClient` with gzip, IPv4-first connect, QUIC with a TCP fallback per site, one retry on a stale pooled connection), `ResilientHttpOptions`, `ResilientHttpHandler`, `QuicHealth`, `INetworkStatus`. One client per concern (metadata, streaming, downloads). Pass `QuicTransport` where .NET has no QUIC (Android: a Cronet handler, kept in the app so the toolkit needs no Cronet package). |
 | Networking extras | `LoopbackServer` (a loopback HTTP server on a free port), `HttpByteRange` (token path, `Range` parsing, 206 headers, ranged copy) |
 | Device transfer | `BeamProtocol` (tag, link scheme, port, code length), `BeamSender`, `BeamReceiver`, `BeamLink`: a file between two devices on one network, unlocked by a code (AES-GCM, PBKDF2); an app only receives beams of its own tag |
@@ -290,50 +290,41 @@ public class MainActivity : ToolkitActivity
 
 The report row is `(icon glyph, the app's resource key for the label, count)`; rows with a count of 0 are hidden.
 
-## Swipe gestures
+## Swipes and drags
 
-A swipe that follows the finger and then skips, dismisses or snaps back (a player page, a mini player, a card) is one control, `tk:SwipeArea`. The page binds properties and handles events; there is no pan handler in its code-behind.
+Every swipe and drag in an app is one control, `tk:DragArea`: it owns the pan on its `Source` view and does whichever of skip, dismiss and reveal you set up. The page binds properties and handles events; there is no pan handler in its code-behind, and nothing else adds a `PanGestureRecognizer`.
 
 ```xml
 <Grid x:Name="Card">                                            <!-- the view the pan sits on -->
-    <Border tk:SwipeArea.Follows="True" />                      <!-- views that follow the finger -->
-    <VerticalStackLayout tk:SwipeArea.Follows="True" />
+    <Border tk:DragArea.Follows="True" />                       <!-- views that follow a sideways drag -->
 
-    <tk:SwipeArea Margin="16,0" Source="{x:Reference Card}"
-                  CanSwipeNext="{Binding CanNext}" CanSwipePrevious="{Binding CanPrevious}"
-                  NextCommand="{Binding NextCommand}" PreviousCommand="{Binding PreviousCommand}"
-                  ContentKey="{Binding CurrentKey}"
-                  NextGlyph="{x:Static theme:Icons.SkipNext}" PreviousGlyph="{x:Static theme:Icons.SkipPrevious}" />
+    <tk:DragArea Margin="16,0" Source="{x:Reference Card}"
+                 NextCommand="{Binding NextCommand}" PreviousCommand="{Binding PreviousCommand}"
+                 CanSwipeNext="{Binding CanNext}" CanSwipePrevious="{Binding CanPrevious}" ContentKey="{Binding CurrentKey}"
+                 NextGlyph="{x:Static theme:Icons.SkipNext}" PreviousGlyph="{x:Static theme:Icons.SkipPrevious}" />
 </Grid>
 ```
 
-What the control does: the marked views follow the finger (and fade a little), a glyph shows at the edge they leave, a haptic tick marks the point of no return, and a commit slides them out, runs the command, waits for `ContentKey` to change (or 700 ms) and slides the new content in. A short or slow drag snaps back. Motion that is reduced in the OS is honoured. **Bind `ContentKey`**: without it every skip waits the full timeout.
-
-| Property | Does |
-|---|---|
-| `Source` | The view the pan sits on. Its width is the swipe's extent. The control adds and removes its own recognizer as it loads and unloads. |
-| `tk:SwipeArea.Follows` (attached) | Marks a view inside `Source` that follows the finger and slides out and in. |
-| `CanSwipeNext`, `CanSwipePrevious` | Which directions skip; the other gives a little and snaps back. |
-| `NextCommand`, `PreviousCommand` | Run on a committed swipe. Dragging left is next. |
-| `ContentKey` | What is shown; see above. |
-| `NextGlyph`, `PreviousGlyph`, `Filled` | The hint; `Filled="False"` for the glyph alone. The side is physical, whatever the layout direction. |
-| `IsSwipeEnabled` | Off ignores the pan (for example while a live stream plays). |
-| `DismissInstead`, `DismissTarget`, `DismissCommand` | While on, a swipe either way moves `DismissTarget` off the screen (no hint) and runs `DismissCommand` instead of skipping. |
+| Feature | Set up | What a drag does |
+|---|---|---|
+| Skip (sideways) | `NextCommand`, `PreviousCommand`, `CanSwipeNext/Previous`, `ContentKey`, glyphs, `Follows` views; `IsSkipEnabled` turns it off | The marked views follow and fade, a glyph shows at the edge they leave, a tick marks the point of no return; a commit slides them out, runs the command, waits for `ContentKey` (or 700 ms) and slides the new content in. Left is next. |
+| Dismiss | `DismissInstead`, `DismissTarget`, `DismissDirections` (default both ways sideways; a sheet: `Down`), `DismissCommand`; `FollowRatio="1"`, `DragFade="0"` for a sheet that sticks to the finger | The target follows and, far or fast enough, slides off and the command runs. Put the area on the sheet's handle (`AxisLockDistance="1"` starts it at once). |
+| Reveal | `CanReveal`, `RevealDirection`, `RevealHost`, `RevealSurface`, `RevealExtent`, `RevealCommand`, `RevealShare` | A hidden view is dragged in (a bottom sheet pulled up, a panel from the edge) and, far or fast enough, `RevealCommand` runs and it rises into place. Without a surface the page moves things itself from `DragChanged`. While `IsRevealActive`, the page's own show animation must not run. |
+| Anything else | `VerticalMoved`, `VerticalReleased` | A vertical drag no feature claimed goes to the page with `X`, `Y`, the speed and `Cancelled`; the control moves nothing. `PlayerPage` moves its root with them. |
 
 | Event | When |
 |---|---|
-| `Starting` | A pan begins; set `e.Cancel` to ignore the gesture (the page is closing, a sheet owns the touches). |
-| `Started` | An accepted gesture begins; cancel your own animations here. |
-| `VerticalMoved`, `VerticalReleased` | A drag the control decided is vertical, handed to the page with `X`, `Y`, the speed along Y and `Cancelled`. The control moves nothing for it. |
-| `Finished` | A sideways (or undecided) gesture settled: `Outcome` (`Next`, `Previous`, `Cancelled`, `NoMore`, `Dismissed`, `Ignored`), `X`, `Y`. |
+| `Starting` | A pan begins; set `e.Cancel` to ignore the gesture. |
+| `Started`, `AxisLocked` | An accepted gesture begins; its direction was decided. |
+| `DragStarted`, `DragChanged`, `DragCommitted`, `DragSettled`, `DragEnded` | A dismiss or reveal drag (`Kind`): it counts, moves, commits (a dismiss has slid out, a reveal is about to rise, a skip is about to start), sprang back, ended. |
+| `Finished` | A gesture settled: `Outcome` (`Next`, `Previous`, `Cancelled`, `NoMore`, `Dismissed`, `Revealed`, `Ignored`), `X`, `Y`. |
 
-Methods: `Reset()` puts everything back at once (call it when the screen opens); `TickWhenCrossed(bool)` and `ResetTick()` let a drag the page handles itself (the vertical one, a sheet) share the haptic.
+Methods: `Reset()` puts everything back at once (call it when the screen opens); `InterruptReveal()` for a page that takes the reveal's views over; `TickWhenCrossed(bool)` and `ResetTick()` share the haptic with a drag the page handles itself; static `RestAsync`, `HoldLayer`, `ReleaseLayer` for a page that moves its own big view.
 
 Notes:
-- `SwipeArea` uses `SwipeRules.Default` (axis lock 12 dip, flick 600 dip/s, follow 0.6, commit 22% of the width, at least 80 dip).
-- The vertical case stays in the page because it moves page-specific things. `PlayerPage` shows it: `VerticalMoved` moves its root, `VerticalReleased` decides minimize or open-queue with `SwipeRules.ShouldCommit`.
-- The control is built from reusable parts you can use alone: `SwipeGesture` (the state of one swipe, platform-free), `SwipeRules` (the numbers, pure), `SwipeAnimator` (slide out and in, snap back, reset), `PropertyChangeWait` (wait for a property with a timeout) and `SwipeGestureExtensions`.
-- References: `MiniPlayerView` (skip, dismiss when idle) and `PlayerPage` (skip plus the vertical drag) in ZagrosTune; tests in `SwipeGestureTests`, `SwipeRulesTests` and `PropertyChangeWaitTests`.
+- The numbers are `DragRules` (platform-free, one record): axis lock 12 dip, flick 600 dip/s, follow 0.6, commit 22% of the extent, at least 80 dip. The area exposes them as properties (`AxisLockDistance`, `CommitShare`, `MinimumCommitDistance`, `FlickVelocity`, `MinimumFlickDistance`, `FollowRatio`, `RevealShare`, `RevealMinimumDistance`); set them in the XAML, they are read when the first drag starts.
+- `DragRules`, `DragGesture` (the state of one drag) and `PanVelocityTracker` are in `Gestures/DragRules.cs` and run in the unit tests; `PropertyChangeWait` waits for a property with a timeout.
+- References: `MiniPlayerView` (skip, dismiss when idle, reveal under the finger), `PlayerPage` (skip, the vertical drag, the queue as a reveal, two dismiss handles) and `SheetPopup` (a dismiss handle); tests in `DragGestureTests`, `DragRulesTests`, `DragCommitRulesTests`, `DragRevealMathTests` and `PropertyChangeWaitTests`.
 
 ## Networking
 

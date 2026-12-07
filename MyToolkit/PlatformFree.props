@@ -7,7 +7,6 @@
     <PlatformFreeSource Include="Backup\BackupServiceBase.cs" />
     <PlatformFreeSource Include="Backup\IncomingBackup.cs" />
     <PlatformFreeSource Include="Backup\IncomingBeam.cs" />
-    <PlatformFreeSource Include="Behaviors\DragDismissRules.cs" />
     <PlatformFreeSource Include="Collections\BatchedFill.cs" />
     <PlatformFreeSource Include="Collections\BulkObservableCollection.cs" />
     <PlatformFreeSource Include="Collections\LeastRecentlyUsedCache.cs" />
@@ -25,9 +24,8 @@
     <PlatformFreeSource Include="Controls\Sheets\ToggleSheetViewModel.cs" />
     <PlatformFreeSource Include="Diagnostics\AppIdentity.cs" />
     <PlatformFreeSource Include="Diagnostics\Experiments.cs" />
+    <PlatformFreeSource Include="Gestures\DragRules.cs" />
     <PlatformFreeSource Include="Gestures\PropertyChangeWait.cs" />
-    <PlatformFreeSource Include="Gestures\SwipeGesture.cs" />
-    <PlatformFreeSource Include="Gestures\SwipeRules.cs" />
     <PlatformFreeSource Include="Hosting\ToolkitChecks.cs" />
     <PlatformFreeSource Include="Localization\EnglishTextCatalog.cs" />
     <PlatformFreeSource Include="Localization\LanguageCatalog.cs" />

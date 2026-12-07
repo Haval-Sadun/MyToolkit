@@ -4,7 +4,6 @@
 [assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Gestures")]
 [assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Localization")]
 [assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Views")]
-[assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Behaviors")]
 [assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Converters")]
 [assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.ViewModels")]
 [assembly: XmlnsDefinition("http://schemas.haval.dev/mytoolkit", "MyToolkit.Theme")]

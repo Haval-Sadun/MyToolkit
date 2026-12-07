@@ -49,8 +49,7 @@ dotnet test ..\..\ZagrosTune\tests\ZagrosTune.Tests\ZagrosTune.Tests.csproj -p:U
 | `Collections/` | `LeastRecentlyUsedTracker`, `LeastRecentlyUsedCache<T>` — not thread-safe by design |
 | `Controls/` | Reusable controls (`IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `EdgeFade`, `DetailHeader` + `DetailTopBar`, `SkeletonBlock`, `BarChartView`, `EmptyStateView`, `MasterDetailView`, …) themed through `ThemeColors`: the app supplies `{Token}Light`/`{Token}Dark` colour resources (Material 3 roles) and the controls follow them |
 | `Controls/Sheets/` | Bottom sheets: choice, toggle, options, chip; `SheetPresenterExtensions` (`ChooseAsync`, `ToggleAsync`, `PickActionAsync`, `RunActionAsync`) |
-| `Gestures/` | `SwipeArea` (the swipe control: pan, follow, hint, skip, dismiss), built from `SwipeGesture` (state, platform-free), `SwipeRules`, `SwipeAnimator`, `PropertyChangeWait`, `SwipeGestureExtensions`; see README "Swipe gestures" |
-| `Behaviors/` | Drag-to-dismiss (`DragToDismissBehavior`, `DragLayer`, `DragDismissRules`) |
+| `Gestures/` | `DragArea`: the one control for every swipe and drag (skip, dismiss, reveal, vertical hand-over); it owns the only pan on its `Source`, so never add a `PanGestureRecognizer` of your own. `DragRules` (platform-free: the numbers, `DragGesture`, `PanVelocityTracker`), `PropertyChangeWait` |
 | `Theme/` | `ToolkitColors` / `ToolkitStyles` (default Material 3 tokens and the required styles, merged in App.xaml), `ThemeColors`, `Motion` (honours Android's "Remove animations"), `Breakpoints` (`Wide` = 900 dip, width not orientation), `Direction`, `UiThread` |
 | `Localization/` | `Localizer`, `{loc:Localize}`, `LanguageCatalog`, `LanguageSettings` |
 | `Logging/` | `LogExporter`, `ErrorLogParser`, log writer internals, crash reporting: `CrashTrail` (breadcrumb file, opened by `UseMyToolkit` unless `options.CrashTrail = false`), `CrashReport`, `MiniDumpReader` |
