@@ -42,6 +42,11 @@
 		<PackageReference Include="CommunityToolkit.Maui" Version="17.0.0" />
 	</ItemGroup>
 
+	<!-- Chrome's network stack with QUIC for CronetHttpHandler: .NET has no QUIC on Android. Embedded, so it needs no Play Services. -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<PackageReference Include="Xamarin.Chromium.CroNet.Embedded" Version="143.7445.0.3" />
+	</ItemGroup>
+
 	<!-- The fonts every app gets: registered by UseMyToolkit through AddEmbeddedResourceFont. -->
 	<ItemGroup Condition="'$(TargetFramework)' != 'net11.0'">
 		<EmbeddedResource Include="Fonts\*.ttf" LogicalName="MyToolkit.Fonts.%(Filename)%(Extension)" />
