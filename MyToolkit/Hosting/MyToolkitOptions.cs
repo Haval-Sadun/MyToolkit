@@ -1,6 +1,9 @@
 using System.Reflection;
 using System.Resources;
+using MyToolkit.Appearance;
 using MyToolkit.Backup;
+using MyToolkit.Localization;
+using MyToolkit.Theme;
 using MyToolkit.Logging;
 using MyToolkit.Services.Errors;
 using MyToolkit.Services.Popups;
@@ -52,6 +55,10 @@ public sealed class MyToolkitOptions
 
     public ToolkitAndroidOptions Android { get; } = new();
 
+    internal AppearanceOptions? AppearanceConfig { get; private set; }
+
+    internal Type? AppearanceSectionType { get; private set; }
+
     internal Type? BackupServiceType { get; private set; }
 
     internal Type? BackupSectionType { get; private set; }
@@ -73,6 +80,20 @@ public sealed class MyToolkitOptions
     {
         BackupServiceType = typeof(T);
         BackupSectionType = typeof(TSection);
+    }
+
+    /// <summary>Adds the Appearance settings screen: the colour theme (with <paramref name="palettes"/>) and the interface language (with <paramref name="language"/>), each applied on the next launch with a restart offered. Give at least one. English texts are built in; define the <c>Toolkit_Appearance_*</c> keys (<see cref="AppearanceKeys"/>) to translate or reword them.</summary>
+    /// <param name="palettes">The themes, or null for no theme row; the app also calls <see cref="ColorPaletteSet.ApplyTo(ResourceDictionary)"/> from its colour dictionary.</param>
+    /// <param name="language">The language setting and its list, or null for no language row.</param>
+    /// <param name="restartWarningKey">Resource key of one more sentence for the theme's restart question (what a restart interrupts).</param>
+    public void UseAppearance(ColorPaletteSet? palettes, LanguageSettings? language = null, string? restartWarningKey = null) => UseAppearance<AppearanceSection>(palettes, language, restartWarningKey);
+
+    /// <summary>Like <see cref="UseAppearance(ColorPaletteSet?, LanguageSettings?, string?)"/>, with the app's own settings section (title, icon, place).</summary>
+    public void UseAppearance<TSection>(ColorPaletteSet? palettes, LanguageSettings? language = null, string? restartWarningKey = null) where TSection : AppearanceSection
+    {
+        AppearanceConfig = new AppearanceOptions(palettes, language, restartWarningKey);
+        AppearanceSectionType = typeof(TSection);
+        Localizer.AddDefaults(AppearanceKeys.English);
     }
 
     /// <summary>Replaces the default toast (swipe-dismissable, with a Details action).</summary>

@@ -12,10 +12,13 @@ Targets: `net11.0-android`, `net11.0-ios`, `net11.0-windows10.0.19041.0`, plus a
 4. [What the startup check verifies](#what-the-startup-check-verifies)
 5. [Conventions the app follows](#conventions-the-app-follows)
 6. [What you get, by area](#what-you-get-by-area)
-7. [Swipe gestures](#swipe-gestures)
-8. [Platform notes](#platform-notes)
-9. [Where to put things](#where-to-put-things)
-10. [Troubleshooting](#troubleshooting)
+7. [Appearance: colour theme and language](#appearance-colour-theme-and-language)
+8. [Swipes and drags](#swipes-and-drags)
+9. [Networking](#networking)
+10. [Images and the Windows tray icon](#images-and-the-windows-tray-icon)
+11. [Platform notes](#platform-notes)
+12. [Where to put things](#where-to-put-things)
+13. [Troubleshooting](#troubleshooting)
 
 ## Start a new app in 10 minutes
 
@@ -155,6 +158,8 @@ One call, in this order:
 | `CrashTrail` | `true` | Breadcrumb file `crash-trail.log`; `{APPNAME}_TRAIL=0` turns it off |
 | `ColorTokens` | the 14 required | Tokens that must exist as `{Token}Light` / `{Token}Dark`; add your own to have them checked too |
 | `Validate` | none | Your own checks: add a message per problem to the list |
+| `UseAppearance(palettes, language, restartWarningKey)` | off | The Appearance settings screen (theme row, language row, or both), see [Appearance](#appearance-colour-theme-and-language) |
+| `UseBackup<T>()` | off | Backup and restore, see [Backup and restore](#backup-and-restore) |
 | `UseErrorText<T>()` | `LocalizedErrorTextProvider` | Your own error wording (`IErrorTextProvider`) |
 | `UseErrorToast<T>()` | `AppToastErrorPresenter` | Replaces the toast |
 | `UseErrorPageTheme<T>()` | `ResourceDictionaryErrorPageTheme` | Replaces the error page colours |
@@ -290,6 +295,58 @@ public class MainActivity : ToolkitActivity
 
 The report row is `(icon glyph, the app's resource key for the label, count)`; rows with a count of 0 are hidden.
 
+## Appearance: colour theme and language
+
+`o.UseAppearance(...)` adds a settings screen with a colour-theme row (a palette sheet with round swatches and a preview) when you pass a `ColorPaletteSet`, and a language row when you pass a `LanguageSettings`; give one or both. Both apply on the next launch, and a restart is offered right away. Your app defines the palettes; the toolkit does the choosing, saving and applying.
+
+```csharp
+// Theme/AppPalettes.cs: every palette defines {Token}Light / {Token}Dark pairs plus "Seed" (the swatch colour)
+public static class AppPalettes
+{
+    public static readonly ColorPalette Sun = new("sun", "Sun", "Warm gold on near-black", new Dictionary<string, string>
+    {
+        ["Seed"] = "#F2A900",
+        ["PrimaryLight"] = "#7A5900", ["PrimaryDark"] = "#FFC93C",
+        // ... the rest of ColorPaletteSet.RequiredKeys and your own tokens
+    });
+    public static readonly ColorPalette Teal = new("teal", "Teal", "Cool and calm", new Dictionary<string, string> { /* ... */ });
+
+    // preference key, the themes, the default id, and an optional hook for colours of your own that derive from a theme
+    public static ColorPaletteSet Set { get; } = new("color_palette", [Sun, Teal], "sun", (resources, palette) =>
+        resources["CardMutedLight"] = Color.FromArgb(palette.Colors["OnSurfaceLight"]).WithAlpha(0.72f));
+}
+
+// Resources/Styles/Colors.xaml.cs: the dictionary App.xaml merges first
+public partial class AppColors : ResourceDictionary
+{
+    public AppColors()
+    {
+        InitializeComponent();
+        AppPalettes.Set.ApplyTo(this);
+    }
+}
+
+// Languages (platform-free): the picker shows NativeName; DetailKey and Badge are optional
+public static readonly LanguageSettings Language = new("app.language", new LanguageCatalog(
+[
+    new(LanguageCatalog.System, null),
+    new("en", "English", DetailKey: "Language_DetailEnglish"),
+    new("ckb", "کوردی (سۆرانی)", IsRightToLeft: true, Badge: "ک"),
+]));
+
+// MauiProgram: call Language.ApplyAtStartup() first thing, before any page reads its text
+builder.UseMyToolkit(options =>
+{
+    // ...
+    options.UseAppearance(AppPalettes.Set, Language, restartWarningKey: "Restart_PlaybackStops");   // pass null for either set; the warning is optional
+    // options.UseAppearance<MyAppearanceSection>(AppPalettes.Set, Language);                        // your own section: another title, icon or order
+});
+```
+
+The startup check lists a theme that lacks `Seed` or a required token (as `{Token}Light` and `{Token}Dark`, the same tokens as `ColorTokens` without `Error`), duplicate theme ids, and a default id that is not one of the themes, so a bad palette fails with a message instead of a crash. A section of your own derives from `AppearanceSection` and overrides `TitleKey`, `Glyph` or `Order`.
+
+The screen works at once in English: the toolkit registers English defaults for every `Toolkit_Appearance_*` key (`AppearanceKeys.English`). To translate or reword it, add the keys (`AppearanceKeys.Required`) to the app resources; the app's text always wins. `ThemeNextTime` takes the theme name and the app name (`{0}`, `{1}`), `ThemeRestart` the same, `LanguageHint` and `LanguageRestartMessage` the app name (`{0}`). `restartWarningKey` names one more string appended to the theme's restart question (what a restart interrupts, such as playback); leave it out for none.
+
 ## Swipes and drags
 
 Every swipe and drag in an app is one control, `tk:DragArea`: it owns the pan on its `Source` view and does whichever of skip, dismiss and reveal you set up. The page binds properties and handles events; there is no pan handler in its code-behind, and nothing else adds a `PanGestureRecognizer`.
@@ -335,7 +392,9 @@ var client = ResilientHttp.Create(timeout: TimeSpan.FromSeconds(20));           
 var media = ResilientHttp.Create(options: new ResilientHttpOptions
 {
     UseQuic = () => Preferences.Default.Get("useQuic", true),                              // read on every request
-    QuicTransport = new MyCronetHandler(),                                                 // Android only, see below
+#if ANDROID
+    QuicTransport = new CronetHttpHandler(),                                               // Android only (MyToolkit.Platforms.Android)
+#endif
     OnQuicRescue = () => ShowBlockedTcpHint(),
 });
 ```
@@ -349,12 +408,37 @@ What every client does:
 | Option | Does |
 |---|---|
 | `UseQuic` | Off sends TCP first and tries QUIC only when TCP fails. |
-| `QuicTransport` | Carries HTTP/3 where .NET has no QUIC (Android). The app owns and may share it. The toolkit ships no Cronet binding, so an app that wants HTTP/3 on Android brings its own handler. |
+| `QuicTransport` | Carries HTTP/3 where .NET has no QUIC (Android). The app owns and may share it. On Android pass the toolkit's `CronetHttpHandler` (Chrome's network stack, embedded: no Play Services needed). |
 | `ShouldTryQuic` | Narrows which requests may try QUIC (all https GETs by default). |
 | `OnQuicRescue` | QUIC got through after TCP failed while `UseQuic` was off: tell the user their network blocks TCP. |
 | `Log`, `Health`, `QuicTimeout`, `ProbeTimeout`, `BlockFor` | Logging (default: `AppLogger` if the app has one), the shared per-site state, and the timings above. |
 
 All of it is platform-free and unit-tested without a network (fake handlers, injected clock). `INetworkStatus` (online, unmetered) lives beside it.
+
+## Images and the Windows tray icon
+
+**`ImageShrinker`** shrinks a downloaded image in place (longest side 640 px by default), because the platforms decode an image at its full size and a screen of large covers costs memory. Hand it to `ImageDiskCache` and every file it saves is shrunk first; on iOS it leaves the file alone.
+
+```csharp
+services.AddSingleton(provider => new ImageDiskCache(
+    ResilientHttp.Create(), Path.Combine(FileSystem.CacheDirectory, "covers"), 40L * 1024 * 1024,
+    provider.GetRequiredService<AppLogger>().LogWarning, ImageShrinker.ShrinkAsync));   // or a lambda with your own max size: path => ImageShrinker.ShrinkAsync(path, 480)
+```
+
+**`WindowsTrayIcon`** (Windows) puts the exe's icon in the notification area. You describe the menu and receive clicks; `Dispose` removes the icon, so dispose it when the window closes.
+
+```csharp
+enum TrayCommand : uint { Show = 1, Quit }
+
+var tray = new WindowsTrayIcon(hwnd, "MyApp",
+    [new TrayMenuItem((uint)TrayCommand.Show, Localizer.Get("Tray_Show")), TrayMenuItem.Separator, new TrayMenuItem((uint)TrayCommand.Quit, Localizer.Get("Tray_Quit"))],
+    onClick: () => { },                 // a single left click
+    onDoubleClick: () => manager.ShowMain(),
+    onMenuCommand: id => { if ((TrayCommand)id == TrayCommand.Quit) manager.Quit(); },
+    logger);
+tray.SetTip("MyApp - 3 items");         // the hover text, cut at 127 characters
+window.Closed += (_, _) => tray.Dispose();
+```
 
 ## Platform notes
 

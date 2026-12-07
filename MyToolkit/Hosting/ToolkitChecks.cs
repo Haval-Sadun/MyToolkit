@@ -64,6 +64,30 @@ public static class ToolkitChecks
         }
     }
 
+    /// <summary>Every theme of an <c>UseAppearance</c> list defines <c>Seed</c> (its swatch) and each required token as Light and Dark, ids are unique, and the default id exists. <c>Error</c> is left out: the set writes it itself.</summary>
+    public static void ColorThemes(List<string> problems, IReadOnlyList<(string Id, IReadOnlyCollection<string> Keys)> themes, string defaultId)
+    {
+        if (themes.Count == 0)
+        {
+            problems.Add("UseAppearance: the ColorPaletteSet has no themes.");
+            return;
+        }
+
+        foreach (var duplicate in themes.GroupBy(theme => theme.Id).Where(group => group.Count() > 1))
+            problems.Add($"UseAppearance: two themes share the id '{duplicate.Key}'.");
+
+        if (themes.All(theme => theme.Id != defaultId))
+            problems.Add($"UseAppearance: the default theme id '{defaultId}' is not one of the themes.");
+
+        var required = new[] { "Seed" }.Concat(RequiredColorTokens.Where(token => token != "Error").SelectMany(token => new[] { $"{token}Light", $"{token}Dark" })).ToArray();
+        foreach (var (id, keys) in themes)
+        {
+            var missing = required.Where(key => !keys.Contains(key)).ToArray();
+            if (missing.Length > 0)
+                problems.Add($"UseAppearance: theme '{id}' is missing {string.Join(", ", missing)}.");
+        }
+    }
+
     /// <summary>A palette colour is a base name: a bare colour, or a Light and Dark pair.</summary>
     public static void Palette(List<string> problems, PopupPalette palette, Func<string, bool> hasColor)
     {

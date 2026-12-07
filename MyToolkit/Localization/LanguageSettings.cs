@@ -8,6 +8,8 @@ namespace MyToolkit.Localization;
 /// <param name="key">The Preferences key the choice is saved under.</param>
 public sealed class LanguageSettings(string key, LanguageCatalog catalog)
 {
+    public LanguageCatalog Catalog => catalog;
+
     public string Code
     {
         get => Preferences.Default.Get(key, LanguageCatalog.System);

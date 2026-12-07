@@ -1,5 +1,6 @@
 using Microsoft.Maui.Controls.Shapes;
 using MyToolkit.Gestures;
+using MyToolkit.Logging;
 using UXDivers.Popups.Maui;
 using UXDivers.Popups.Services;
 
@@ -121,6 +122,7 @@ internal sealed class SheetPopup : PopupPage
 
         this.SetDynamicResource(BackgroundColorProperty, "PopupBackdropColor");
         CloseWhenBackgroundIsClicked = true;
+        PopupBackgroundClicked += OnBackgroundClicked;
         AvoidKeyboard = avoidKeyboard;
         AppearingAnimation = new MoveInPopupAnimation { MoveDirection = MoveDirection.Bottom, Duration = 250 };
         DisappearingAnimation = new MoveOutPopupAnimation { MoveDirection = MoveDirection.Bottom, Duration = 200 };
@@ -157,6 +159,9 @@ internal sealed class SheetPopup : PopupPage
 
     // No top padding: the handle row is tall enough to hold, and sits where the padding used to be.
     private Thickness CardPadding(double imeDip) => new(ContentPadding, 0, ContentPadding, ContentPadding + (imeDip > 0 ? 0 : _bottomInset));
+
+    // Diagnostic: tells a sheet closed by a stray background press from one closed by its own buttons.
+    private void OnBackgroundClicked(object? sender, UXDivers.Popups.PopupEventArgs e) => ServiceHelper.GetSafe<AppLogger>()?.LogEvent("popup.background_click");
 
     private void OnDragChanged(object? sender, DragProgressEventArgs e) => SetBackdrop(1 - e.Fraction);
 
@@ -253,6 +258,7 @@ internal sealed class SheetPopup : PopupPage
         _dragToClose.DragChanged -= OnDragChanged;
         _dragToClose.DragSettled -= OnDragSettled;
         _dragToClose.DragCommitted -= OnDragDismissed;
+        PopupBackgroundClicked -= OnBackgroundClicked;
         // A dismissed form (tap outside, back) must not leave the soft keyboard up with nothing to type into.
         _focusTarget?.Unfocus();
         HideSoftKeyboard();

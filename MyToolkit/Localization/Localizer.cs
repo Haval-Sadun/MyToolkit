@@ -9,6 +9,7 @@ public static class Localizer
     /// <summary>"1 song" or "3 songs": the one-key text for a count of 1, the many-key text otherwise; the count is its argument.</summary>
     public static string Plural(int count, string oneKey, string manyKey) => Format(count == 1 ? oneKey : manyKey, count);
 
+    private static readonly Dictionary<string, string> Defaults = new(StringComparer.Ordinal);
     private static ResourceManager? _manager;
     private static ResourceManager? _variant;
 
@@ -20,23 +21,39 @@ public static class Localizer
         _variant = variant;
     }
 
+    /// <summary>English texts a toolkit feature falls back to when the app's resources lack its keys, so the feature works before the app translates it. The app's own text always wins.</summary>
+    public static void AddDefaults(IReadOnlyDictionary<string, string> texts)
+    {
+        lock (Defaults)
+        {
+            foreach (var (key, text) in texts)
+                Defaults[key] = text;
+        }
+    }
+
+    private static string Fallback(string key)
+    {
+        lock (Defaults)
+            return Defaults.GetValueOrDefault(key) ?? key;
+    }
+
     /// <summary>The text for <paramref name="key"/> in <paramref name="culture"/> (default: the current UI culture), falling back through its parent cultures to the neutral file.
-    /// A key with no text at all comes back as itself, so a missing string shows its name instead of a blank.</summary>
+    /// A key with no text at all (and no default) comes back as itself, so a missing string shows its name instead of a blank.</summary>
     public static string Get(string key, CultureInfo? culture = null)
     {
         if (_manager is null)
-            return key;
+            return Fallback(key);
 
         try
         {
             if (_variant?.GetString(key, CultureInfo.InvariantCulture) is { } text)
                 return text;
 
-            return _manager.GetString(key, culture ?? CultureInfo.CurrentUICulture) ?? key;
+            return _manager.GetString(key, culture ?? CultureInfo.CurrentUICulture) ?? Fallback(key);
         }
         catch (MissingManifestResourceException)
         {
-            return key;
+            return Fallback(key);
         }
     }
 

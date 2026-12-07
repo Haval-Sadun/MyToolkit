@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="http://schemas.haval.dev/mytoolkit"
+             xmlns:controls="clr-namespace:MyToolkit.Appearance"
+             x:Class="MyToolkit.Appearance.PaletteSheetView"
+             x:DataType="controls:PaletteSheetViewModel">
+
+    <VerticalStackLayout Spacing="12" Padding="0,0,0,4">
+
+        <!-- One large preview of the chosen theme: a card on the app's own page colour, in the mode in use. -->
+        <Border StrokeThickness="0" Padding="14" BackgroundColor="{Binding Preview.Page}">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="16" />
+            </Border.StrokeShape>
+            <Border StrokeThickness="0" Padding="12" BackgroundColor="{Binding Preview.Container}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="16" />
+                </Border.StrokeShape>
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Border WidthRequest="44" HeightRequest="44" StrokeThickness="0" VerticalOptions="Center" BackgroundColor="{Binding Preview.Accent}">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="10" />
+                            </Border.StrokeShape>
+                            <Label Text="&#xe40a;" FontFamily="MaterialIcons" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center" TextColor="{Binding Preview.OnAccent}" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                            <Label Text="{Binding Preview.Name}" FontSize="15" MaxLines="1" LineBreakMode="TailTruncation" FontFamily="{DynamicResource AppSemiBoldFamily}" TextColor="{Binding Preview.OnContainer}" />
+                            <Label Text="{Binding Preview.Description}" FontSize="12" MaxLines="1" LineBreakMode="TailTruncation" FontFamily="{DynamicResource AppFontFamily}" TextColor="{Binding Preview.OnContainerMuted}" />
+                        </VerticalStackLayout>
+                        <Border Grid.Column="2" WidthRequest="40" HeightRequest="40" StrokeThickness="0" VerticalOptions="Center" BackgroundColor="{Binding Preview.Accent}">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="20" />
+                            </Border.StrokeShape>
+                            <Label Text="&#xe5ca;" FontFamily="MaterialIcons" FontSize="24" HorizontalOptions="Center" VerticalOptions="Center" TextColor="{Binding Preview.OnAccent}" />
+                        </Border>
+                    </Grid>
+                    <ProgressBar Progress="0.42" ProgressColor="{Binding Preview.Accent}" BackgroundColor="{Binding Preview.Track}" />
+                </VerticalStackLayout>
+            </Border>
+        </Border>
+
+        <!-- A round swatch per theme; the chosen one wears a ring. Wraps when there are more themes than fit. -->
+        <FlexLayout Wrap="Wrap" JustifyContent="SpaceEvenly" BindableLayout.ItemsSource="{Binding Swatches}">
+            <BindableLayout.ItemTemplate>
+                <DataTemplate x:DataType="controls:PaletteSwatch">
+                    <VerticalStackLayout WidthRequest="76" Spacing="6" Margin="0,0,0,6">
+                        <VerticalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding SelectCommand}" />
+                        </VerticalStackLayout.GestureRecognizers>
+                        <Border WidthRequest="56" HeightRequest="56" HorizontalOptions="Center" StrokeThickness="3" Padding="4" BackgroundColor="Transparent" Stroke="Transparent">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="28" />
+                            </Border.StrokeShape>
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="Stroke" Value="{DynamicResource TextColor}" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Border StrokeThickness="0" BackgroundColor="{Binding Seed}">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="22" />
+                                </Border.StrokeShape>
+                            </Border>
+                        </Border>
+                        <Label Text="{Binding Name}" FontSize="12" MaxLines="2" LineBreakMode="TailTruncation" HorizontalTextAlignment="Center" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextColor}" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </BindableLayout.ItemTemplate>
+        </FlexLayout>
+
+        <Border StrokeThickness="0" Padding="12,8" BackgroundColor="{DynamicResource BackgroundSecondaryColor}">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="10" />
+            </Border.StrokeShape>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Label Text="&#xe5d5;" FontFamily="MaterialIcons" FontSize="16" VerticalOptions="Center" TextColor="{DynamicResource TextSecondaryColor}" />
+                <Label Grid.Column="1" Text="{loc:Localize Toolkit_Appearance_ThemeRestartNote}" FontSize="12" FontFamily="{DynamicResource AppFontFamily}" TextColor="{DynamicResource TextSecondaryColor}" />
+            </Grid>
+        </Border>
+    </VerticalStackLayout>
+</ContentView>

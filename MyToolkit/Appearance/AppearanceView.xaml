@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:loc="http://schemas.haval.dev/mytoolkit"
+             xmlns:tk="http://schemas.haval.dev/mytoolkit"
+             xmlns:appearance="clr-namespace:MyToolkit.Appearance"
+             x:Class="MyToolkit.Appearance.AppearanceView"
+             x:DataType="appearance:AppearanceViewModel">
+
+    <Border Style="{StaticResource SettingsCard}" Margin="0,12,0,0">
+        <VerticalStackLayout>
+            <tk:SettingsRow Icon="&#xe40a;"
+                            IsVisible="{Binding HasColorTheme}"
+                            Title="{loc:Localize Toolkit_Appearance_ColorTheme}"
+                            Subtitle="{loc:Localize Toolkit_Appearance_ColorThemeHint}"
+                            Value="{Binding ColorThemeText}"
+                            SwatchColor="{Binding ColorThemeSeed}"
+                            ShowChevron="True"
+                            OpensSheet="True"
+                            Command="{Binding ChooseColorThemeCommand}" />
+            <BoxView Style="{StaticResource SettingsRowDivider}" IsVisible="{Binding HasBoth}" />
+            <tk:SettingsRow Icon="&#xe894;"
+                            Title="{loc:Localize Toolkit_Appearance_Language}"
+                            Subtitle="{Binding LanguageHint}"
+                            Value="{Binding LanguageText}"
+                            IsVisible="{Binding HasLanguage}"
+                            ShowChevron="True"
+                            OpensSheet="True"
+                            Command="{Binding ChooseLanguageCommand}" />
+        </VerticalStackLayout>
+    </Border>
+</ContentView>

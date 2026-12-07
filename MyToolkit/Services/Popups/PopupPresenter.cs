@@ -180,8 +180,23 @@ public sealed class PopupPresenter : IPopupPresenter
     /// <summary>Completes <paramref name="tcs"/> once and closes <paramref name="popup"/>.</summary>
     private static void Resolve<T>(PopupPage popup, TaskCompletionSource<T> tcs, T value)
     {
-        tcs.TrySetResult(value);
-        _ = Service.PopAsync(popup);
+        // A second press must not pop again: UXDivers throws for a popup that is already gone, and nobody observes it.
+        if (!tcs.TrySetResult(value))
+            return;
+
+        _ = PopQuietlyAsync(popup);
+    }
+
+    private static async Task PopQuietlyAsync(PopupPage popup)
+    {
+        try
+        {
+            await Service.PopAsync(popup);
+        }
+        catch (InvalidOperationException)
+        {
+            // Already closed by a background tap or a drag.
+        }
     }
 
     /// <summary>

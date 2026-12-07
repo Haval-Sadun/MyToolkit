@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Maui.Hosting;
 using Microsoft.Maui.LifecycleEvents;
+using MyToolkit.Appearance;
 using MyToolkit.Backup;
 using MyToolkit.Controls;
 using MyToolkit.Diagnostics;
@@ -83,6 +84,15 @@ public static class MyToolkitHostingExtensions
         if (options.BackupServiceType is not null && options.Strings is not null)
             ToolkitChecks.StringKeys(problems, key => HasString(options.Strings, key), BackupKeys.Required, "Backup (UseBackup)");
 
+        if (options.AppearanceConfig is { } appearance)
+        {
+            if (appearance.Palettes is null && appearance.Language is null)
+                problems.Add("UseAppearance needs a ColorPaletteSet, a LanguageSettings, or both.");
+
+            if (appearance.Palettes is { } palettes)
+                ToolkitChecks.ColorThemes(problems, palettes.All.Select(theme => (theme.Id, (IReadOnlyCollection<string>)theme.Colors.Keys.ToArray())).ToList(), palettes.DefaultId);
+        }
+
         ToolkitChecks.ThrowIfAny(problems);
     }
 
@@ -126,6 +136,12 @@ public static class MyToolkitHostingExtensions
 #endif
         services.TryAddSingleton<InlinePanes>();
         services.TryAddSingleton<SettingsSectionNavigator>();
+        if (options.AppearanceConfig is { } appearance)
+        {
+            services.TryAddSingleton(appearance);
+            services.AddSingleton(typeof(SettingsSection), options.AppearanceSectionType!);
+        }
+
         if (options.BackupServiceType is { } backup)
         {
             services.TryAddSingleton(backup);
