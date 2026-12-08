@@ -6,7 +6,7 @@ namespace MyToolkit.Controls;
 
 /// <summary>A two-way switch drawn as a pill with two segments, for dividing a page into two parts (Music / Audiobooks). Tapping a segment picks it; a raised thumb slides under the chosen one. Give it a <see cref="SwipeTarget"/> (the content it switches) and the content follows the finger as it is dragged sideways, then slides to the other segment, or springs back when let go early; a swipe on the pill switches too.
 /// A drag that began at a screen edge is ignored (see <see cref="EdgeSwipeGuard"/>), so the system's back gesture keeps working there, and one that starts out vertical is left to the content's own scrolling. On Android a drag is routed from the activity (see <c>SegmentSwipeRouter</c>: the app calls it from <c>DispatchTouchEvent</c>), elsewhere it is a pan gesture.</summary>
-/// <remarks>Generic, no app types, like <see cref="PillButton"/>: colors come from the palette tokens (<c>SurfaceContainerHigh</c>, <c>Surface</c>, <c>OnSurface</c>, <c>OnSurfaceVariant</c>).</remarks>
+/// <remarks>Generic, no app types, like <see cref="PillButton"/>: colors come from the palette tokens (<c>SurfaceContainerHigh</c>, <c>SurfaceVariant</c>, <c>OnSurface</c>, <c>OnSurfaceVariant</c>).</remarks>
 public sealed class SegmentedControl : ContentView
 {
     /// <summary>The swipe distance, in dp, that counts as a swipe on the pill.</summary>
@@ -65,7 +65,7 @@ public sealed class SegmentedControl : ContentView
     public SegmentedControl()
     {
         _thumb = new Border { StrokeThickness = 0, HorizontalOptions = LayoutOptions.Fill, StrokeShape = new RoundRectangle { CornerRadius = 17 } };
-        ThemeColors.Set(_thumb, BackgroundColorProperty, "Surface");
+        ThemeColors.Set(_thumb, BackgroundColorProperty, "SurfaceVariant");
 
         _firstLabel = new Label { FontSize = 14, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
         _secondLabel = new Label { FontSize = 14, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };

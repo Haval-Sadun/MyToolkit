@@ -103,6 +103,7 @@ internal sealed class SheetPopup : PopupPage
             VerticalOptions = LayoutOptions.End,
             MaximumHeightRequest = maxHeight,
             Content = grid,
+            Shadow = new Shadow { Brush = Colors.Black, Opacity = 0.35f, Radius = 24, Offset = new Point(0, -6) }, // lifts the sheet off the dimmed page
         };
         _card.SetDynamicResource(VisualElement.BackgroundColorProperty, "BackgroundColor");
         if (PopupKit.IsPhone)
