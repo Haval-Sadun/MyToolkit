@@ -33,6 +33,10 @@ public sealed class AndroidMemoryMonitor : IDisposable
                 ("java_mb", (runtime.TotalMemory() - runtime.FreeMemory()) / (1024 * 1024)),
                 ("native_mb", global::Android.OS.Debug.NativeHeapAllocatedSize / (1024 * 1024)),
                 ("managed_mb", GC.GetTotalMemory(false) / (1024 * 1024)),
+                ("graphics_mb", Stat(info, "summary.graphics")),
+                ("code_mb", Stat(info, "summary.code")),
+                ("other_mb", Stat(info, "summary.private-other")),
+                ("system_mb", Stat(info, "summary.system")),
             };
 
             if (Platform.AppContext.GetSystemService(Context.ActivityService) is global::Android.App.ActivityManager manager)
@@ -50,6 +54,9 @@ public sealed class AndroidMemoryMonitor : IDisposable
             // Diagnostics only.
         }
     }
+
+    // The platform reports each summary row in KB as text.
+    private static long Stat(global::Android.OS.Debug.MemoryInfo info, string key) => long.TryParse(info.GetMemoryStat(key), out var kb) ? kb / 1024 : -1;
 
     private static async Task RunAsync(AppLogger logger, CancellationToken token)
     {
