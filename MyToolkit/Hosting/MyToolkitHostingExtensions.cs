@@ -135,6 +135,7 @@ public static class MyToolkitHostingExtensions
         services.TryAddSingleton<IPopupPresenter, PopupPresenter>();
         services.TryAddSingleton<INetworkStatus, NetworkStatus>();
         services.TryAddSingleton<BackgroundMemoryRelease>();
+        services.AddSingleton<IMemoryReleasable, SqlitePoolRelease>();
 #if WINDOWS
         services.TryAddSingleton<Platforms.Windows.MainWindowSwitcher>();
 #endif

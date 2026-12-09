@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<TargetFrameworks>net11.0;net11.0-android;net11.0-ios</TargetFrameworks>
@@ -40,6 +40,12 @@
 		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
 		<PackageReference Include="UXDivers.Popups.Maui" Version="0.9.4" />
 		<PackageReference Include="CommunityToolkit.Maui" Version="17.0.0" />
+		<PackageReference Include="Microsoft.Data.Sqlite.Core" Version="11.0.0" />
+	</ItemGroup>
+
+	<!-- GlyphIconFactory draws the taskbar button icons. -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+		<PackageReference Include="System.Drawing.Common" Version="11.0.0" />
 	</ItemGroup>
 
 	<!-- Chrome's network stack with QUIC for CronetHttpHandler: .NET has no QUIC on Android. Embedded, so it needs no Play Services. -->
