@@ -163,6 +163,15 @@ public sealed class InlinePanes(IServiceProvider services)
     /// <summary>The pane root screen: a fresh view from <paramref name="template"/> every time it is shown, with a not-busy view-model so the busy scrim follows the root.</summary>
     public static DetailPane Root(string title, DataTemplate template, object? bindingContext) => new(title, new PaneRoot { Template = template, BindingContext = bindingContext }, new PaneScope(null, null));
 
+    private static bool Inline(View view)
+    {
+        if (view is not DetailHeader header)
+            return HideChrome(view);
+
+        header.IsInline = true;
+        return true;
+    }
+
     // Reads the flag off each element: no registry, so nothing is kept alive past its page. True when a DetailHeader was switched to its inline look.
     private static bool HideChrome(IVisualTreeElement element)
     {
@@ -175,12 +184,12 @@ public sealed class InlinePanes(IServiceProvider services)
                 continue;
             }
 
-            var header = child as DetailHeader ?? (child as StructuredItemsView)?.Header as DetailHeader;
-            if (header is not null)
+            titled |= child switch
             {
-                header.IsInline = true;
-                titled = true;
-            }
+                DetailHeader header => Inline(header),
+                StructuredItemsView { Header: View listHeader } => Inline(listHeader),
+                _ => false,
+            };
 
             titled |= HideChrome(child);
         }
