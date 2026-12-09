@@ -20,6 +20,12 @@ public sealed class MainWindowSwitcher(AppLogger logger)
 
     public void DetachMain() => _main = null;
 
+    /// <summary>The notification-area icon, when the app asked for one.</summary>
+    internal WindowsTrayIcon? Tray { get; set; }
+
+    /// <summary>What the tray icon's tooltip says; nothing happens without a tray icon.</summary>
+    public void SetTrayTip(string text) => Tray?.SetTip(text);
+
     /// <summary>Opens <paramref name="window"/> and hides the main window. Throws when the window cannot be opened.</summary>
     public void OpenReplacement(Window window)
     {

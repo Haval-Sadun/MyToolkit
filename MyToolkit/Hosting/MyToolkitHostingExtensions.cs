@@ -165,6 +165,11 @@ public static class MyToolkitHostingExtensions
 
         if (options.Android.SnackbarAnchor is { } anchor)
             Platforms.Android.AndroidSnackbar.AnchorResolver = anchor;
+#elif WINDOWS
+        if (options.PopToRootOnTabReselect)
+            builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<ShellItem, Platforms.Windows.ToolkitShellItemHandler>());
+
+        builder.ConfigureLifecycleEvents(events => WindowsMainWindow.Attach(events, options.Windows));
 #endif
     }
 

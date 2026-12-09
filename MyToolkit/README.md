@@ -443,7 +443,7 @@ window.Closed += (_, _) => tray.Dispose();
 ## Platform notes
 
 - **Android:** `MainActivity : ToolkitActivity` is required. Set `options.Android.SnackbarAnchor` to keep toasts above a mini player. Activity-result flows (file pickers, delete consent) go through `IntentSenderLauncher`, which `ToolkitActivity` routes.
-- **Windows:** unpackaged only. `MainWindowSwitcher` (main window plus one replacement window, quit-versus-hide) is registered; the app calls `AttachMain(window)` from its `OnWindowCreated` hook. `AppTitleBar` draws the title bar from the colour tokens; `WindowPlacement.CenterAtSize` opens centered.
+- **Windows:** unpackaged only. `UseMyToolkit` hooks the first window itself: it opens where and how big it was closed (`WindowPlacement.RestoreOrCenter`, default `options.Windows.DefaultSize`), is registered with `MainWindowSwitcher` (main window plus one replacement window, quit-versus-hide), and gets a tray icon with hide-on-close when the app sets `options.Windows.Tray` (`Menu`, `OnCommand`, `OnClick`, `HideOnClose`; `ShowCommand`/`QuitCommand` ids are handled by the toolkit, `MainWindowSwitcher.SetTrayTip` updates the tooltip). `options.Windows.OnMainWindowCreated` is for app-only add-ons. `AppTitleBar` draws the title bar from the colour tokens.
 - **iOS:** compiles; not run on a device so far.
 - **Not supported:** Mac Catalyst.
 

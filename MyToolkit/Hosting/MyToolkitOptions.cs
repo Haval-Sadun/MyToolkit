@@ -38,7 +38,7 @@ public sealed class MyToolkitOptions
     /// <summary>Removes the native inner underline or border of an Entry (the app frames its own).</summary>
     public bool FlatEntries { get; set; } = true;
 
-    /// <summary>A tap on the tab already showing pops it to its root (Android here; the Windows handler still lives in the app).</summary>
+    /// <summary>A tap on the tab already showing pops it to its root (Android and Windows).</summary>
     public bool PopToRootOnTabReselect { get; set; } = true;
 
     /// <summary>Logs and flushes unhandled exceptions before the process goes down.</summary>
@@ -54,6 +54,8 @@ public sealed class MyToolkitOptions
     public Action<List<string>>? Validate { get; set; }
 
     public ToolkitAndroidOptions Android { get; } = new();
+
+    public ToolkitWindowsOptions Windows { get; } = new();
 
     internal AppearanceOptions? AppearanceConfig { get; private set; }
 
@@ -110,3 +112,42 @@ public sealed class ToolkitAndroidOptions
     public Func<Page, global::Android.Views.View?>? SnackbarAnchor { get; set; }
 #endif
 }
+
+public sealed class ToolkitWindowsOptions
+{
+#if WINDOWS
+    /// <summary>Menu ids the toolkit handles itself: put them in <see cref="Menu"/> for "show the window" and "quit".</summary>
+    public const uint ShowCommand = uint.MaxValue - 1;
+
+    public const uint QuitCommand = uint.MaxValue - 2;
+
+    /// <summary>The main window's first size in device-independent units, used until a saved size exists.</summary>
+    public (double Width, double Height) DefaultSize { get; set; } = (1200, 800);
+
+    /// <summary>Called once with the main window when it is created, for what only the app knows (taskbar buttons, shortcuts). Unsubscribe from <c>window.Closed</c>.</summary>
+    public Action<Microsoft.UI.Xaml.Window>? OnMainWindowCreated { get; set; }
+
+    /// <summary>Set to give the app a notification-area icon; the main window's close button then hides it while <see cref="TrayOptions.HideOnClose"/> says so.</summary>
+    public TrayOptions? Tray { get; set; }
+#endif
+}
+
+#if WINDOWS
+/// <summary>The notification-area icon: its menu (built when the window is created, so localized text works), what a click does, and when closing the window only hides it.</summary>
+public sealed class TrayOptions
+{
+    public string Tip { get; set; } = "";
+
+    /// <summary>Include <see cref="ToolkitWindowsOptions.ShowCommand"/> and <see cref="ToolkitWindowsOptions.QuitCommand"/> for the toolkit's own entries.</summary>
+    public Func<IReadOnlyList<MyToolkit.Platforms.Windows.TrayMenuItem>> Menu { get; set; } = () => [];
+
+    /// <summary>The id of any other menu entry that was picked.</summary>
+    public Action<uint>? OnCommand { get; set; }
+
+    /// <summary>A single left click; a double click always shows the main window.</summary>
+    public Action? OnClick { get; set; }
+
+    /// <summary>True while closing the window should only hide it (music playing, say); otherwise it closes.</summary>
+    public Func<bool> HideOnClose { get; set; } = () => false;
+}
+#endif
