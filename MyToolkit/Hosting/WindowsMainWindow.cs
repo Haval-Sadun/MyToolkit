@@ -12,6 +12,9 @@ internal static class WindowsMainWindow
 {
     internal static void Attach(ILifecycleBuilder events, ToolkitWindowsOptions options)
     {
+        // Process-lifetime subscription: OnLaunching fires once.
+        events.AddWindows(windows => windows.OnLaunching((app, _) => app.UnhandledException += WinUIUnhandled.Handle));
+
         // The hook runs for every window, a floating one included: only the first is the main window.
         var created = false;
         events.AddWindows(windows => windows.OnWindowCreated(window =>

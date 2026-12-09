@@ -67,9 +67,11 @@ public static class MyToolkitHostingExtensions
         if (options.FlatEntries)
             EntryChrome.Apply();
 
-        AddPlatformHooks(builder, options);
         builder.ConfigureLifecycleEvents(events => ToolkitStartup.Attach(events, options));
+
+        // Before the platform hooks: on a trim signal the release runs first, then the memory sample and GC see its effect.
         builder.ConfigureLifecycleEvents(BackgroundMemoryRelease.Attach);
+        AddPlatformHooks(builder, options);
         return builder;
     }
 
@@ -165,6 +167,8 @@ public static class MyToolkitHostingExtensions
 
         if (options.Android.SnackbarAnchor is { } anchor)
             Platforms.Android.AndroidSnackbar.AnchorResolver = anchor;
+
+        builder.ConfigureLifecycleEvents(Platforms.Android.AndroidMemoryHooks.Attach);
 #elif WINDOWS
         if (options.PopToRootOnTabReselect)
             builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<ShellItem, Platforms.Windows.ToolkitShellItemHandler>());

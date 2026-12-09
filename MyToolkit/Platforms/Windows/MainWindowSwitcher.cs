@@ -26,9 +26,11 @@ public sealed class MainWindowSwitcher(AppLogger logger)
     /// <summary>What the tray icon's tooltip says; nothing happens without a tray icon.</summary>
     public void SetTrayTip(string text) => Tray?.SetTip(text);
 
-    /// <summary>Opens <paramref name="window"/> and hides the main window. Throws when the window cannot be opened.</summary>
-    public void OpenReplacement(Window window)
+    /// <summary>Opens <paramref name="page"/> in a new window (set up by <paramref name="configure"/>) and hides the main window. Throws when the window cannot be opened.</summary>
+    public void OpenReplacement(Page page, Action<Window> configure)
     {
+        var window = new GuardedWindow(page);
+        configure(window);
         var app = Application.Current ?? throw new InvalidOperationException("No Application to open the window in.");
         window.Destroying += OnReplacementDestroying;
         _replacement = window;
