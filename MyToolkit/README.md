@@ -31,7 +31,7 @@ Reference MyToolkit and pin the same MAUI version it uses (a lower `Microsoft.Ma
 ```xml
 <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
-    <!-- 2.0.0 is not published yet: until it is, use the ProjectReference below. -->
+    <!-- 2.0.0 is packed (tag v2.0.0) in the local feed C:\NuGet\test-packages, not on nuget.org yet. -->
     <PackageReference Include="Haval.MyToolkit" Version="2.0.0" />
     <!-- or, while developing against the source: -->
     <!-- <ProjectReference Include="..\..\Shared\MyToolkit\MyToolkit.csproj" /> -->
@@ -453,7 +453,7 @@ window.Closed += (_, _) => tray.Dispose();
 - UI copy goes through a provider interface or a `Strings` key, never a literal.
 - A file with no MAUI type goes into `PlatformFree.props` so Core and tests can use it.
 - New toolkit XAML namespaces need an `[assembly: XmlnsDefinition]` in `XmlnsDefinitions.cs`.
-- Never publish or pack the library unless asked; test it by building the app with `-p:UseMyToolkitProjectReference=true` (ZagrosTune) or a project reference.
+- Publish to nuget.org only when asked (2.0.0 is packed locally, tag v2.0.0); test it by building the app with `-p:UseMyToolkitProjectReference=true` (ZagrosTune) or a project reference.
 
 ## Troubleshooting
 
