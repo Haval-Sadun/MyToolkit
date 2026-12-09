@@ -52,9 +52,17 @@ public partial class DetailHeader : ContentView
 
     public static readonly BindableProperty SubtitleCommandProperty = BindableProperty.Create(nameof(SubtitleCommand), typeof(ICommand), typeof(DetailHeader), null, propertyChanged: Refresh);
 
-    public static readonly BindableProperty FooterProperty = BindableProperty.Create(nameof(Footer), typeof(View), typeof(DetailHeader), null, propertyChanged: (b, _, v) => ((DetailHeader)b).FooterHost.Content = (View?)v);
+    public static readonly BindableProperty FooterProperty = BindableProperty.Create(nameof(Footer), typeof(View), typeof(DetailHeader), null, propertyChanged: (b, _, v) => ((DetailHeader)b).OnFooterChanged((View?)v));
+
+    /// <summary>A small label over the title, shown only inline (a pane), e.g. "Playlist".</summary>
+    public static readonly BindableProperty KickerProperty = BindableProperty.Create(nameof(Kicker), typeof(string), typeof(DetailHeader), string.Empty, propertyChanged: Refresh);
 
     public static readonly BindableProperty HeroHeightProperty = BindableProperty.Create(nameof(HeroHeight), typeof(double), typeof(DetailHeader), 300d, propertyChanged: Refresh);
+
+    /// <summary>True inside a master-detail pane (set by <see cref="InlinePanes"/>): the cover is a rounded square beside the text on a tinted band, not a full-width hero. Ignored for <see cref="DetailHeaderStyle.LargeTitle"/>.</summary>
+    public static readonly BindableProperty IsInlineProperty = BindableProperty.Create(nameof(IsInline), typeof(bool), typeof(DetailHeader), false, propertyChanged: Refresh);
+
+    private const double InlineCover = 160;
 
     private TapGestureRecognizer? _subtitleTap;
 
@@ -77,6 +85,12 @@ public partial class DetailHeader : ContentView
     }
 
     /// <summary>Secondary line, drawn as a link in the primary colour when <see cref="SubtitleCommand"/> is set (the tap area is the text only).</summary>
+    public string Kicker
+    {
+        get => (string)GetValue(KickerProperty);
+        set => SetValue(KickerProperty, value);
+    }
+
     public string Subtitle
     {
         get => (string)GetValue(SubtitleProperty);
@@ -122,6 +136,12 @@ public partial class DetailHeader : ContentView
         set => SetValue(FooterProperty, value);
     }
 
+    public bool IsInline
+    {
+        get => (bool)GetValue(IsInlineProperty);
+        set => SetValue(IsInlineProperty, value);
+    }
+
     public double HeroHeight
     {
         get => (double)GetValue(HeroHeightProperty);
@@ -141,6 +161,25 @@ public partial class DetailHeader : ContentView
         }
     }
 
+    private void OnFooterChanged(View? footer)
+    {
+        FooterHost.Content = footer;
+        PropagateInline(footer, IsInline && HeaderStyle != DetailHeaderStyle.LargeTitle);
+    }
+
+    // Tells every IInlineAware view in the footer (the action row, however deep) which layout is showing.
+    private static void PropagateInline(IVisualTreeElement? element, bool inline)
+    {
+        if (element is null)
+            return;
+
+        if (element is IInlineAware aware)
+            aware.IsInline = inline;
+
+        foreach (var child in element.GetVisualChildren())
+            PropagateInline(child, inline);
+    }
+
     private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) => Apply();
 
     protected override void OnSizeAllocated(double width, double height)
@@ -152,9 +191,10 @@ public partial class DetailHeader : ContentView
     private void ApplyCoverFit(double width)
     {
         // Square never exceeds the available width, so it is full-bleed on a narrow phone anyway.
-        var square = CoverFit == DetailCoverFit.Square && width > 0 ? Math.Min(HeroHeight, width) : -1;
-        var aspect = CoverFit == DetailCoverFit.Fit ? Aspect.AspectFit : Aspect.AspectFill;
-        var centered = CoverFit != DetailCoverFit.Fill;
+        var fit = IsInline ? DetailCoverFit.Fill : CoverFit;
+        var square = fit == DetailCoverFit.Square && width > 0 ? Math.Min(HeroHeight, width) : -1;
+        var aspect = fit == DetailCoverFit.Fit ? Aspect.AspectFit : Aspect.AspectFill;
+        var centered = fit != DetailCoverFit.Fill;
         if (Math.Abs(HeroImage.WidthRequest - square) < 0.5 && HeroImage.Aspect == aspect)
             return;
 
@@ -171,27 +211,61 @@ public partial class DetailHeader : ContentView
         var hero = style != DetailHeaderStyle.LargeTitle;
         var palette = style == DetailHeaderStyle.PaletteHero;
         var hasImage = !palette && Cover is not null;
+        var inline = IsInline && hero;
 
         HeroGrid.IsVisible = hero;
-        HeroGrid.HeightRequest = HeroHeight;
+        HeroGrid.HeightRequest = inline ? InlineCover : HeroHeight;
+        HeroGrid.WidthRequest = inline ? InlineCover : -1;
+        CoverFrame.HorizontalOptions = inline ? LayoutOptions.Start : LayoutOptions.Fill;
+        CoverShape.CornerRadius = inline ? 16 : 0;
+        // Columns: a start gutter (room for the pane's floating back arrow), the cover, the text.
+        Top.ColumnDefinitions[0].Width = inline ? 12 : 0;
+        Grid.SetColumn(CoverFrame, inline ? 1 : 0);
+        Grid.SetColumnSpan(CoverFrame, inline ? 1 : 3);
+        Grid.SetColumn(TextBlock, inline ? 2 : 0);
+        Grid.SetColumnSpan(TextBlock, inline ? 1 : 3);
+
+        // Symmetric paddings keep the row right-to-left safe.
+        // Inline the tinted band runs edge to edge across the pane.
+        Root.Margin = inline ? new Thickness(0, 0, 0, 8) : Thickness.Zero;
+        Top.Padding = inline ? new Thickness(20, 20, 20, 24) : Thickness.Zero;
+        Top.ColumnSpacing = inline ? 20 : 0;
+        Grid.SetRowSpan(CoverFrame, inline ? 2 : 1);
+        Grid.SetColumn(FooterHost, inline ? 2 : 0);
+        Grid.SetColumnSpan(FooterHost, inline ? 1 : 3);
+        FooterHost.Padding = inline ? new Thickness(0, 8, 0, 0) : new Thickness(16, 0, 16, 8);
+        PropagateInline(FooterHost.Content, inline);
+        TintFill.IsVisible = inline;
+        ThemeColors.Set(TintFill, BackgroundColorProperty, "SurfaceContainerHigh");
         HeroImage.IsVisible = hasImage;
         HeroImage.Source = hasImage ? Cover : null;
         ApplyCoverFit(Width);
         GlyphLabel.Text = PlaceholderGlyph;
+        GlyphLabel.FontSize = inline ? 56 : 96;
         GlyphLabel.IsVisible = hero && !hasImage && !string.IsNullOrEmpty(PlaceholderGlyph);
-        HeroFade.IsVisible = hero && !palette;
+        HeroFade.IsVisible = hero && !palette && !inline;
 
-        if (palette)
+        // The gradient fades the hero into the page; a small cover beside the text stays a flat tile instead.
+        if (palette && !inline)
+        {
             HeroFill.Background = PaletteGradient();
+        }
         else
-            ThemeColors.Set(HeroFill, BackgroundColorProperty, "SurfaceContainerHigh");
+        {
+            HeroFill.Background = null;
+            ThemeColors.Set(HeroFill, BackgroundColorProperty, palette ? "SecondaryContainer" : "SurfaceContainerHigh");
+        }
 
         ThemeColors.Set(GlyphLabel, Label.TextColorProperty, palette ? "OnPrimaryContainer" : "OnSurfaceVariant");
-        GlyphLabel.Opacity = palette ? 0.55 : 1;
+        GlyphLabel.Opacity = palette && !inline ? 0.55 : 1;
 
         TextBlock.VerticalOptions = hero ? LayoutOptions.End : LayoutOptions.Start;
-        TextBlock.Padding = hero ? new Thickness(20, 0, 20, 12) : new Thickness(20, 72, 20, 12);
-        TitleLabel.FontSize = style == DetailHeaderStyle.LargeTitle ? 34 : 30;
+        TextBlock.Padding = inline ? Thickness.Zero : hero ? new Thickness(20, 0, 20, 12) : new Thickness(20, 72, 20, 12);
+        TitleLabel.FontSize = style == DetailHeaderStyle.LargeTitle ? 34 : inline ? 22 : 30;
+        TitleLabel.MaxLines = inline ? 1 : 2;
+        KickerLabel.Text = Kicker;
+        KickerLabel.IsVisible = inline && !string.IsNullOrEmpty(Kicker);
+        ThemeColors.Set(KickerLabel, Label.TextColorProperty, "OnSurfaceVariant");
         TitleLabel.Text = Title;
         ThemeColors.Set(TitleLabel, Label.TextColorProperty, "OnSurface");
 

@@ -155,22 +155,36 @@ public sealed class InlinePanes(IServiceProvider services)
         if (page is IInlineHostable hostable)
             hostable.OnHostedInline();
 
-        HideChrome(content);
-        return new DetailPane(title, content, new PaneScope(page.BindingContext as ToolkitViewModel, closed), false);
+        // A header that shows the title itself makes the pane bar's copy redundant: only the back arrow stays.
+        var titled = HideChrome(content);
+        return new DetailPane(titled ? string.Empty : title, content, new PaneScope(page.BindingContext as ToolkitViewModel, closed), false);
     }
 
     /// <summary>The pane root screen: a fresh view from <paramref name="template"/> every time it is shown, with a not-busy view-model so the busy scrim follows the root.</summary>
     public static DetailPane Root(string title, DataTemplate template, object? bindingContext) => new(title, new PaneRoot { Template = template, BindingContext = bindingContext }, new PaneScope(null, null));
 
-    // Reads the flag off each element: no registry, so nothing is kept alive past its page.
-    private static void HideChrome(IVisualTreeElement element)
+    // Reads the flag off each element: no registry, so nothing is kept alive past its page. True when a DetailHeader was switched to its inline look.
+    private static bool HideChrome(IVisualTreeElement element)
     {
+        var titled = false;
         foreach (var child in element.GetVisualChildren())
         {
             if (child is DetailTopBar || (child is VisualElement visual && GetHideWhenInlined(visual)))
+            {
                 ((VisualElement)child).IsVisible = false;
-            else
-                HideChrome(child);
+                continue;
+            }
+
+            var header = child as DetailHeader ?? (child as StructuredItemsView)?.Header as DetailHeader;
+            if (header is not null)
+            {
+                header.IsInline = true;
+                titled = true;
+            }
+
+            titled |= HideChrome(child);
         }
+
+        return titled;
     }
 }

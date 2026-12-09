@@ -214,14 +214,22 @@ public partial class MasterDetailView : ContentView
         if (_stack.Count == 0)
         {
             DetailTitle.Text = string.Empty;
-            BackButton.IsVisible = false;
+            BackDisc.IsVisible = false;
             Scrim.BindingContext = null;
             return;
         }
 
         var top = _stack[^1];
         DetailTitle.Text = top.Title;
-        BackButton.IsVisible = _stack.Count > 1;
+        BackDisc.IsVisible = _stack.Count > 1;
+
+        // A screen that shows its own title (a DetailHeader) gets the whole side; the back arrow then sits on a soft disc over it.
+        var overlay = string.IsNullOrEmpty(top.Title);
+        Grid.SetRow(DetailHost, overlay ? 0 : 1);
+        Grid.SetRowSpan(DetailHost, overlay ? 2 : 1);
+        DetailHeader.HorizontalOptions = overlay ? LayoutOptions.Start : LayoutOptions.Fill;
+        DetailHeader.VerticalOptions = overlay ? LayoutOptions.Start : LayoutOptions.Fill;
+        BackDisc.BackgroundColor = overlay ? (ThemeColors.Current("SurfaceContainer")?.WithAlpha(0.8f) ?? Color.FromArgb("#66000000")) : Colors.Transparent;
         BackButton.Glyph = Direction.BackArrow;
         Scrim.BindingContext = top.ViewModel;
 

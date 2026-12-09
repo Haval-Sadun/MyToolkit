@@ -4,22 +4,32 @@
              xmlns:tk="clr-namespace:MyToolkit.Controls"
              x:Class="MyToolkit.Controls.DetailHeader">
 
-    <!-- Row 0 holds the hero and the title block on top of each other (hero styles) or the title block alone (large title); row 1 is the page's own footer, e.g. an action row. -->
-    <Grid RowDefinitions="Auto,Auto">
+    <!-- Hero and title block on top of each other (hero styles) or the title block alone (large title), then the page's footer (e.g. an action row) under them. Inline (a master-detail pane): the cover on the start side, and the kicker, title, caption and footer stacked beside it, bottom-aligned with the cover. -->
+    <!-- The tint is outside Top, so Top's padding insets the content but never the band. -->
+    <Grid x:Name="Root">
+    <BoxView x:Name="TintFill" IsVisible="False" />
+    <Grid x:Name="Top" RowDefinitions="*,Auto" ColumnDefinitions="0,Auto,*">
 
-        <Grid x:Name="HeroGrid" Grid.Row="0" HeightRequest="300">
-            <BoxView x:Name="HeroFill" />
-            <Label x:Name="GlyphLabel" FontFamily="MaterialIcons" FontSize="96" HorizontalOptions="Center" VerticalOptions="Center" />
-            <Image x:Name="HeroImage" Aspect="AspectFill" />
-            <tk:EdgeFade x:Name="HeroFade" Edge="Bottom" SurfaceToken="SurfaceContainer" HeightRequest="200" VerticalOptions="End" />
-        </Grid>
+        <Border x:Name="CoverFrame" Grid.ColumnSpan="3" StrokeThickness="0" HorizontalOptions="Fill">
+            <Border.StrokeShape>
+                <RoundRectangle x:Name="CoverShape" CornerRadius="0" />
+            </Border.StrokeShape>
+            <Grid x:Name="HeroGrid" HeightRequest="300">
+                <BoxView x:Name="HeroFill" />
+                <Label x:Name="GlyphLabel" FontFamily="MaterialIcons" FontSize="96" HorizontalOptions="Center" VerticalOptions="Center" />
+                <Image x:Name="HeroImage" Aspect="AspectFill" />
+                <tk:EdgeFade x:Name="HeroFade" Edge="Bottom" SurfaceToken="SurfaceContainer" HeightRequest="200" VerticalOptions="End" />
+            </Grid>
+        </Border>
 
-        <VerticalStackLayout x:Name="TextBlock" Grid.Row="0" Spacing="2" VerticalOptions="End" Padding="20,0,20,12">
+        <VerticalStackLayout x:Name="TextBlock" Grid.ColumnSpan="3" Spacing="2" VerticalOptions="End" Padding="20,0,20,12">
+            <Label x:Name="KickerLabel" FontSize="12" IsVisible="False" />
             <Label x:Name="TitleLabel" FontFamily="OpenSansSemibold" MaxLines="2" LineBreakMode="TailTruncation" />
             <Label x:Name="SubtitleLabel" FontSize="16" MaxLines="1" LineBreakMode="TailTruncation" HorizontalOptions="Start" Padding="0,4" />
             <Label x:Name="CaptionLabel" FontSize="13" MaxLines="2" LineBreakMode="TailTruncation" />
         </VerticalStackLayout>
 
-        <ContentView x:Name="FooterHost" Grid.Row="1" />
+        <ContentView x:Name="FooterHost" Grid.Row="1" Grid.ColumnSpan="3" Padding="16,0,16,8" />
+    </Grid>
     </Grid>
 </ContentView>

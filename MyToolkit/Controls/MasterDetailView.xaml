@@ -12,12 +12,18 @@
             <Grid x:Name="DetailArea" Grid.Column="1" RowDefinitions="Auto,*" IsVisible="False">
                 <BoxView x:Name="Divider" WidthRequest="1" HorizontalOptions="Start" Grid.RowSpan="2" />
 
+                <ContentView x:Name="DetailHost" Grid.Row="1" />
+
+                <!-- Drawn over the detail: with no title the back arrow floats on the screen's own header and the screen takes the whole side. -->
                 <Grid x:Name="DetailHeader" Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="4" Padding="12,8" MinimumHeightRequest="56">
-                    <tk:IconButton x:Name="BackButton" Grid.Column="0" GlyphSize="24" WidthRequest="44" HeightRequest="44" VerticalOptions="Center" IsVisible="False" Clicked="OnBackClicked" />
+                    <Border x:Name="BackDisc" Grid.Column="0" StrokeThickness="0" WidthRequest="44" HeightRequest="44" VerticalOptions="Center" IsVisible="False">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="22" />
+                        </Border.StrokeShape>
+                        <tk:IconButton x:Name="BackButton" GlyphSize="24" WidthRequest="44" HeightRequest="44" Clicked="OnBackClicked" />
+                    </Border>
                     <Label x:Name="DetailTitle" Grid.Column="1" FontSize="22" FontFamily="OpenSansSemibold" VerticalOptions="Center" MaxLines="1" LineBreakMode="TailTruncation" />
                 </Grid>
-
-                <ContentView x:Name="DetailHost" Grid.Row="1" />
 
                 <!-- A busy detail (a clean-up running) dims its own side only. -->
                 <Grid x:Name="Scrim" Grid.RowSpan="2" IsVisible="False" BackgroundColor="#80000000">
