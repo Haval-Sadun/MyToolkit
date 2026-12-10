@@ -14,7 +14,7 @@
 		<!-- NuGet packaging -->
 		<IsPackable>true</IsPackable>
 		<PackageId>Haval.MyToolkit</PackageId>
-		<Version>2.0.0</Version>
+		<Version>2.0.1</Version>
 		<Authors>Haval</Authors>
 		<Description>Opinionated MAUI base layer for new apps — ViewModels, navigation, popups, controls, error handling, logging, theme, storage.</Description>
 		<PackageTags>maui;mvvm;toolkit</PackageTags>
