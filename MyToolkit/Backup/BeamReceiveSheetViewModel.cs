@@ -2,6 +2,7 @@ using System.Net;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MyToolkit.Localization;
+using MyToolkit.Services.Beam;
 
 namespace MyToolkit.Backup;
 
@@ -22,8 +23,11 @@ public sealed partial class BeamReceiveSheetViewModel(Action<BeamTarget?> close)
     [ObservableProperty]
     public partial string Code { get; set; } = string.Empty;
 
+    // The first three numbers are the same on one Wi-Fi: they are filled in, only the last number and the port are left to type.
+    private readonly string _addressStart = LocalStart();
+
     [ObservableProperty]
-    public partial string Address { get; set; } = string.Empty;
+    public partial string Address { get; set; } = LocalStart();
 
     public bool HasCodeError => CodeError.Length > 0;
 
@@ -34,11 +38,14 @@ public sealed partial class BeamReceiveSheetViewModel(Action<BeamTarget?> close)
 
     partial void OnAddressChanged(string value) => AddressError = string.Empty;
 
+    private static string LocalStart() => BeamReceiver.LocalAddress()?.GetAddressBytes() is { Length: 4 } bytes ? $"{bytes[0]}.{bytes[1]}.{bytes[2]}." : string.Empty;
+
     [RelayCommand]
     private void Connect()
     {
         var code = Code.Trim();
-        var address = Address.Trim();
+        // Nothing typed after the filled-in start: look for the sender instead.
+        var address = Address.Trim() == _addressStart ? string.Empty : Address.Trim();
         CodeError = code.Length == 0 ? Localizer.Get("Toolkit_Backup_BeamFillCode") : code.Length != 6 || !code.All(char.IsAsciiDigit) ? Localizer.Get("Toolkit_Backup_BeamCodeDigits") : string.Empty;
         AddressError = address.Length > 0 && !IPEndPoint.TryParse(address, out _) ? Localizer.Get("Toolkit_Backup_BeamAddressBad") : string.Empty;
         if (HasCodeError || HasAddressError)
