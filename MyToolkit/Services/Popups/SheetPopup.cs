@@ -12,9 +12,9 @@ internal sealed class SheetPopup : PopupPage
     private const double MaxWidth = 560;
     private const double MaxHeightFraction = 0.85;
     private const double ContentPadding = 20;
-    private const double HandleRowHeight = 28;
+    private const double HandleRowHeight = 40;
 
-    // Hold the header and drag down, as in Flutter: the sheet follows, the backdrop fades, and past half (or flung) it closes.
+    // Hold anywhere on the sheet and drag down, as in Flutter (a scrolling body keeps the drag while it is scrolled off its top): the sheet follows, the backdrop fades, and past half (or flung) it closes.
     private readonly DragArea _dragToClose = new()
     {
         DismissInstead = true,
@@ -34,8 +34,12 @@ internal sealed class SheetPopup : PopupPage
     private readonly double _bottomInset;
     private readonly bool _manualKeyboard;
     private readonly ScrollView? _scroll;
+    private readonly SheetSurface _surface;
     private readonly double _chrome;
     private double _screenHeight;
+    private double _bodyScrollY;
+    private bool _dragging;
+    private bool _closing;
     private double _imeDip;
 #if WINDOWS
     private readonly MyToolkit.Platforms.Windows.ModalFocusTrapGuard _focusTrapGuard = new();
@@ -63,8 +67,9 @@ internal sealed class SheetPopup : PopupPage
             SafeAreaAsPadding = UXDivers.Popups.SafeAreaAsPadding.All;
         }
 
+        _surface = new SheetSurface { CanDrag = () => _bodyScrollY <= 1, Dragged = OnSurfaceDragged, Released = OnSurfaceReleased };
         var grid = new Grid { RowSpacing = 0, RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto) } };
-        // The header (handle and title) is what you hold to drag the sheet down; a transparent background keeps its whole area hit-testable.
+        // A transparent background keeps the header's whole area hit-testable.
         var header = new Grid { BackgroundColor = Colors.Transparent, RowSpacing = 0, RowDefinitions = { new RowDefinition(HandleRowHeight), new RowDefinition(GridLength.Auto) } };
         header.Add(PopupKit.DragHandle(), 0, 0);
         var hasTitle = !string.IsNullOrEmpty(title);
@@ -75,17 +80,20 @@ internal sealed class SheetPopup : PopupPage
             header.Add(label, 0, 1);
         }
 
-        _dragToClose.Source = header;
         header.Add(_dragToClose, 0, 0);
         grid.Add(header, 0, 0);
+        _surface.Content = grid;
 
         var maxHeight = DeviceDisplay.MainDisplayInfo.Height / DeviceDisplay.MainDisplayInfo.Density * MaxHeightFraction;
         body.Margin = new Thickness(0, hasTitle ? 12 : 0, 0, 0);
         // Auto rows don't shrink the body, so the scroll area is capped to what the fixed header and footer leave free.
         _screenHeight = DeviceDisplay.MainDisplayInfo.Height / DeviceDisplay.MainDisplayInfo.Density - insets.Top;
-        _chrome = 112 + (footer is null ? 0 : 16 + Math.Max(footer.HeightRequest, PopupKit.ButtonHeight));
+        _chrome = 124 + (footer is null ? 0 : 16 + Math.Max(footer.HeightRequest, PopupKit.ButtonHeight));
         if (scrollBody)
+        {
             _scroll = new ScrollView { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Never };
+            _scroll.Scrolled += OnBodyScrolled;
+        }
 
         grid.Add(_scroll ?? body, 0, 2);
         UpdateScrollCap(0);
@@ -102,7 +110,7 @@ internal sealed class SheetPopup : PopupPage
             StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(PopupKit.CardRadius, PopupKit.CardRadius, 0, 0) },
             VerticalOptions = LayoutOptions.End,
             MaximumHeightRequest = maxHeight,
-            Content = grid,
+            Content = _surface,
             Shadow = new Shadow { Brush = Colors.Black, Opacity = 0.35f, Radius = 24, Offset = new Point(0, -6) }, // lifts the sheet off the dimmed page
         };
         _card.SetDynamicResource(VisualElement.BackgroundColorProperty, "BackgroundColor");
@@ -116,7 +124,13 @@ internal sealed class SheetPopup : PopupPage
             _card.WidthRequest = MaxWidth;
         }
 
+#if ANDROID
+        // The native surface takes the drag there, ahead of the rows and lists.
+        _dragToClose.IsDragEnabled = false;
+#endif
+        _dragToClose.Source = _card;
         _dragToClose.DismissTarget = _card;
+        _dragToClose.Starting += OnDragStarting;
         _dragToClose.DragChanged += OnDragChanged;
         _dragToClose.DragSettled += OnDragSettled;
         _dragToClose.DragCommitted += OnDragDismissed;
@@ -163,6 +177,51 @@ internal sealed class SheetPopup : PopupPage
 
     // Diagnostic: tells a sheet closed by a stray background press from one closed by its own buttons.
     private void OnBackgroundClicked(object? sender, UXDivers.Popups.PopupEventArgs e) => ServiceHelper.GetSafe<AppLogger>()?.LogEvent("popup.background_click");
+
+    private void OnBodyScrolled(object? sender, ScrolledEventArgs e) => _bodyScrollY = e.ScrollY;
+
+    // A body scrolled off its top keeps the gesture; at the top (or not scrolling at all) a downward drag moves the sheet.
+    private void OnDragStarting(object? sender, DragGestureStartingEventArgs e) => e.Cancel = _bodyScrollY > 1;
+
+    private void OnSurfaceDragged(double distance)
+    {
+        if (_closing)
+            return;
+
+        // A new drag takes over from a spring-back still running.
+        if (!_dragging)
+        {
+            _dragging = true;
+            _card.CancelAnimations();
+        }
+
+        _card.TranslationY = distance;
+        SetBackdrop(1 - distance / Math.Max(1, _card.Height));
+    }
+
+    // Past half, or flung down: it goes. Otherwise it springs back.
+    private void OnSurfaceReleased(double distance, double speed, bool cancelled)
+    {
+        _dragging = false;
+        if (_closing)
+            return;
+
+        if (!cancelled && (distance > _card.Height * 0.5 || (speed > 700 && distance > 8)))
+        {
+            _ = SlideOutAsync();
+            return;
+        }
+
+        SetBackdrop(1);
+        _ = _card.TranslateToAsync(0, 0, 180, Easing.CubicOut);
+    }
+
+    private async Task SlideOutAsync()
+    {
+        _closing = true;
+        await _card.TranslateToAsync(0, _card.Height, 120, Easing.CubicIn);
+        OnDragDismissed(this, default);
+    }
 
     private void OnDragChanged(object? sender, DragProgressEventArgs e) => SetBackdrop(1 - e.Fraction);
 
@@ -256,9 +315,15 @@ internal sealed class SheetPopup : PopupPage
 
     public override void OnDisappearing()
     {
+        _surface.CanDrag = null;
+        _surface.Dragged = null;
+        _surface.Released = null;
+        _dragToClose.Starting -= OnDragStarting;
         _dragToClose.DragChanged -= OnDragChanged;
         _dragToClose.DragSettled -= OnDragSettled;
         _dragToClose.DragCommitted -= OnDragDismissed;
+        if (_scroll is not null)
+            _scroll.Scrolled -= OnBodyScrolled;
         PopupBackgroundClicked -= OnBackgroundClicked;
         // A dismissed form (tap outside, back) must not leave the soft keyboard up with nothing to type into.
         _focusTarget?.Unfocus();

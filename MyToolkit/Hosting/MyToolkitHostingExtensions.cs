@@ -163,6 +163,7 @@ public static class MyToolkitHostingExtensions
     private static void AddPlatformHooks(MauiAppBuilder builder, MyToolkitOptions options)
     {
 #if ANDROID
+        builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<Services.Popups.SheetSurface, Platforms.Android.SheetSurfaceHandler>());
         if (options.PopToRootOnTabReselect)
             builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<ShellItem, Platforms.Android.ToolkitShellItemHandler>());
 
