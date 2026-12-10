@@ -19,7 +19,7 @@
             <tk:PillButton Grid.Column="1" Text="{Binding NewText}" Icon="{x:Static controls:SheetGlyphs.Add}" Command="{Binding NewCommand}" IsVisible="{Binding HasNew}" />
         </Grid>
 
-        <ScrollView MaximumHeightRequest="320">
+        <ScrollView MaximumHeightRequest="320" VerticalScrollBarVisibility="Never">
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="controls:ToggleRow">

@@ -85,7 +85,7 @@ internal sealed class SheetPopup : PopupPage
         _screenHeight = DeviceDisplay.MainDisplayInfo.Height / DeviceDisplay.MainDisplayInfo.Density - insets.Top;
         _chrome = 112 + (footer is null ? 0 : 16 + Math.Max(footer.HeightRequest, PopupKit.ButtonHeight));
         if (scrollBody)
-            _scroll = new ScrollView { Content = body };
+            _scroll = new ScrollView { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Never };
 
         grid.Add(_scroll ?? body, 0, 2);
         UpdateScrollCap(0);
