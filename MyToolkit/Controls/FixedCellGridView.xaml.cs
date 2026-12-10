@@ -3,7 +3,7 @@ using MyToolkit.Logging;
 
 namespace MyToolkit.Controls;
 
-/// <summary>A virtualized grid of equal-width cells (the template's cell includes its right margin): as many columns as fit, the block left-packed.</summary>
+/// <summary>A virtualized grid of equal-width cells (the template's cell includes its right margin): as many columns as fit, the spare width shared between them.</summary>
 public partial class FixedCellGridView : ContentView
 {
     private const double LeftInset = 16;
@@ -55,7 +55,9 @@ public partial class FixedCellGridView : ContentView
             return;
 
         var columns = Math.Max(1, (int)Math.Floor((width - LeftInset - RightInset) / CellWidth));
-        var block = columns * CellWidth;
+
+        // The whole width, so the left-over space is shared between the columns instead of piling up on the right.
+        var block = width - LeftInset - RightInset;
         if (Columns.Span == columns && Math.Abs(Cells.WidthRequest - block) <= 0.5)
             return;
 
