@@ -1,9 +1,38 @@
 namespace MyToolkit.Services.Net;
 
 /// <summary>MAUI <see cref="Connectivity"/> behind <see cref="INetworkStatus"/>; never throws.</summary>
-public sealed class NetworkStatus(AppLogger logger) : INetworkStatus
+public sealed class NetworkStatus : INetworkStatus, IDisposable
 {
+    private readonly AppLogger _logger;
     private int _loggedFailure;
+
+    public NetworkStatus(AppLogger logger)
+    {
+        _logger = logger;
+        try
+        {
+            Connectivity.Current.ConnectivityChanged += OnConnectivityChanged;
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex);
+        }
+    }
+
+    // The network changed: a "host not found" from the old one says nothing about the new one.
+    private static void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e) => Ipv4FirstConnector.ForgetUnresolvable();
+
+    public void Dispose()
+    {
+        try
+        {
+            Connectivity.Current.ConnectivityChanged -= OnConnectivityChanged;
+        }
+        catch (Exception)
+        {
+            // Platform without connectivity: nothing was subscribed.
+        }
+    }
 
     public bool IsOnline
     {
@@ -41,6 +70,6 @@ public sealed class NetworkStatus(AppLogger logger) : INetworkStatus
     private void LogOnce(Exception ex)
     {
         if (Interlocked.Exchange(ref _loggedFailure, 1) == 0)
-            logger.LogException(ex, "network status unavailable");
+            _logger.LogException(ex, "network status unavailable");
     }
 }
