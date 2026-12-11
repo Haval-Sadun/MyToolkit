@@ -62,9 +62,9 @@ public sealed class AndroidMemoryMonitor : IDisposable
     private static long Stat(global::Android.OS.Debug.MemoryInfo info, string key) => long.TryParse(info.GetMemoryStat(key), out var kb) ? kb / 1024 : -1;
 
     // Every native view costs about five Java references and the runtime frees them only in a collection that stops the UI for about 140 ms per thousand; left alone the count hits Android's 51,200 limit and the app freezes for seconds. So collect early, in a quiet moment.
-    private const int CollectAbove = 9000;
-    private const int CollectAnyway = 20000;
-    private const long QuietMs = 2500;
+    private const int CollectAbove = 6000;
+    private const int CollectAnyway = 14000;
+    private const long QuietMs = 1200;
 
     private static async Task GovernAsync(PeriodicTimer timer, AppLogger logger, CancellationToken token)
     {
@@ -76,7 +76,7 @@ public sealed class AndroidMemoryMonitor : IDisposable
                 var now = System.Environment.TickCount64;
                 var count = Java.Interop.JniEnvironment.Runtime.GlobalReferenceCount;
                 var quiet = now - ToolkitActivity.LastTouchTick >= QuietMs;
-                if (now - lastCollect < 10_000 || count < CollectAbove || (!quiet && count < CollectAnyway))
+                if (now - lastCollect < 5_000 || count < CollectAbove || (!quiet && count < CollectAnyway))
                     continue;
 
                 lastCollect = now;
