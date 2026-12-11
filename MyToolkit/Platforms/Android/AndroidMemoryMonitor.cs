@@ -29,6 +29,7 @@ public sealed class AndroidMemoryMonitor : IDisposable
             var runtime = Java.Lang.Runtime.GetRuntime()!;
             var fields = new List<(string, object?)>(extra)
             {
+                ("grefs", Java.Interop.JniEnvironment.Runtime.GlobalReferenceCount),
                 ("pss_mb", info.TotalPss / 1024),
                 ("java_mb", (runtime.TotalMemory() - runtime.FreeMemory()) / (1024 * 1024)),
                 ("native_mb", global::Android.OS.Debug.NativeHeapAllocatedSize / (1024 * 1024)),
@@ -38,6 +39,8 @@ public sealed class AndroidMemoryMonitor : IDisposable
                 ("other_mb", Stat(info, "summary.private-other")),
                 ("system_mb", Stat(info, "summary.system")),
             };
+
+            LogTopPeers(logger);
 
             if (Platform.AppContext.GetSystemService(Context.ActivityService) is global::Android.App.ActivityManager manager)
             {
@@ -58,11 +61,69 @@ public sealed class AndroidMemoryMonitor : IDisposable
     // The platform reports each summary row in KB as text.
     private static long Stat(global::Android.OS.Debug.MemoryInfo info, string key) => long.TryParse(info.GetMemoryStat(key), out var kb) ? kb / 1024 : -1;
 
+    // Every native view costs about five Java references and the runtime frees them only in a collection that stops the UI for about 140 ms per thousand; left alone the count hits Android's 51,200 limit and the app freezes for seconds. So collect early, in a quiet moment.
+    private const int CollectAbove = 9000;
+    private const int CollectAnyway = 20000;
+    private const long QuietMs = 2500;
+
+    private static async Task GovernAsync(PeriodicTimer timer, AppLogger logger, CancellationToken token)
+    {
+        var lastCollect = 0L;
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
+            {
+                var now = System.Environment.TickCount64;
+                var count = Java.Interop.JniEnvironment.Runtime.GlobalReferenceCount;
+                var quiet = now - ToolkitActivity.LastTouchTick >= QuietMs;
+                if (now - lastCollect < 10_000 || count < CollectAbove || (!quiet && count < CollectAnyway))
+                    continue;
+
+                lastCollect = now;
+                var before = count;
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                // The references are released only once Java collects the peers the .NET collection just let go.
+                Java.Lang.Runtime.GetRuntime()?.Gc();
+                await Task.Delay(1500, token).ConfigureAwait(false);
+                logger.LogEvent("memory.gref_collect", ("before", before), ("after", Java.Interop.JniEnvironment.Runtime.GlobalReferenceCount), ("ms", System.Environment.TickCount64 - now));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Process ending.
+        }
+    }
+
+    // Which Java peers pile up while the reference count is high: the types to fix.
+    private static void LogTopPeers(AppLogger logger)
+    {
+        if (Java.Interop.JniEnvironment.Runtime.GlobalReferenceCount < 12000)
+            return;
+
+        try
+        {
+            var top = Java.Interop.JniRuntime.CurrentRuntime.ValueManager.GetSurfacedPeers()
+                .Select(p => p.SurfacedPeer.TryGetTarget(out var peer) ? peer.GetType().Name : "dead")
+                .GroupBy(n => n)
+                .OrderByDescending(g => g.Count())
+                .Take(10)
+                .Select(g => $"{g.Key}={g.Count()}");
+            logger.Log("INFO", "memory.peers " + string.Join(" ", top));
+        }
+        catch (Exception ex)
+        {
+            logger.Log("INFO", "memory.peers_failed " + ex.GetType().Name);
+        }
+    }
+
     private static async Task RunAsync(AppLogger logger, CancellationToken token)
     {
         try
         {
             using var timer = new PeriodicTimer(Interval);
+            using var governor = new PeriodicTimer(TimeSpan.FromSeconds(3));
+            _ = GovernAsync(governor, logger, token);
             while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
                 Log(logger, "memory.sample");
         }

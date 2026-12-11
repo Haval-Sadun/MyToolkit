@@ -15,6 +15,7 @@ public sealed class UiWatchdog(AppLogger logger) : IDisposable
     private long _probeSentAt;
     private int _probeOutstanding;
     private int _stallReported;
+    private int _stacksLogged;
     private volatile bool _paused;
 
     /// <summary>Starts watching; call once the window exists.</summary>
@@ -47,11 +48,39 @@ public sealed class UiWatchdog(AppLogger logger) : IDisposable
         var waited = (long)Stopwatch.GetElapsedTime(Volatile.Read(ref _probeSentAt)).TotalMilliseconds;
         if (waited >= StallMs && Interlocked.Exchange(ref _stallReported, 1) == 0)
             logger.LogWarningEvent("ui.frozen", ("waited_ms", waited), ("debugger", Debugger.IsAttached));
+
+        // Where the UI thread stands, once at the start of a stall and once when it drags on: the line that names the cause.
+        var due = waited >= StallMs && _stacksLogged == 0 || waited >= 4000 && _stacksLogged == 1;
+        if (due)
+        {
+            _stacksLogged++;
+            LogMainStack(waited);
+        }
+    }
+
+    private void LogMainStack(long waited)
+    {
+#if ANDROID
+        try
+        {
+            var frames = Android.OS.Looper.MainLooper?.Thread?.GetStackTrace();
+            if (frames is null)
+                return;
+
+            var top = string.Join(" < ", frames.Take(14).Select(f => $"{f.ClassName?.Split('.').LastOrDefault()}.{f.MethodName}"));
+            logger.LogWarningEvent("ui.frozen_stack", ("waited_ms", waited), ("stack", top));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarningEvent("ui.frozen_stack_failed", ("error", ex.GetType().Name));
+        }
+#endif
     }
 
     private void OnProbeReached()
     {
         var waited = (long)Stopwatch.GetElapsedTime(Volatile.Read(ref _probeSentAt)).TotalMilliseconds;
+        _stacksLogged = 0;
         if (Interlocked.Exchange(ref _stallReported, 0) == 1)
             logger.LogWarningEvent("ui.unfrozen", ("after_ms", waited), ("debugger", Debugger.IsAttached));
 

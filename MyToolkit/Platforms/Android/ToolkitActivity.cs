@@ -3,6 +3,8 @@ using Android.Views;
 using AndroidX.Activity;
 using MyToolkit.Controls;
 using MyToolkit.Localization;
+using MyToolkit.Logging;
+using MyToolkit.Services;
 using MyToolkit.Services.Popups;
 using MyToolkit.Services.Toasts;
 
@@ -13,6 +15,18 @@ public abstract class ToolkitActivity : MauiAppCompatActivity
 {
     private PopupBackCallback? _popupBack;
     private ExitGuardCallback? _exitGuard;
+    private OverlayBackCallback? _overlayBack;
+    private static OverlayBackCallback? _overlay;
+
+    /// <summary>Back goes to this first (after open sheets) while an app layer that is no page, such as a full-screen player, is up: it returns true when it took the press. Null when no layer is up.</summary>
+    public static void SetOverlayBack(Func<bool>? handler)
+    {
+        if (_overlay is { } callback)
+        {
+            callback.Handler = handler;
+            callback.Enabled = handler is not null;
+        }
+    }
 
     /// <summary>True (the default): a back press that would leave the app shows a hint first, and only a second press within two seconds leaves. Override with false to leave at once.</summary>
     protected virtual bool ConfirmExitOnBack => true;
@@ -27,6 +41,9 @@ public abstract class ToolkitActivity : MauiAppCompatActivity
         }
 
         base.OnCreate(savedInstanceState);
+        _overlayBack = new OverlayBackCallback();
+        _overlay = _overlayBack;
+        OnBackPressedDispatcher.AddCallback(this, _overlayBack);
         // Back closes an open sheet or dialog first; the page under it never sees that press.
         _popupBack = new PopupBackCallback();
         OnBackPressedDispatcher.AddCallback(this, _popupBack);
@@ -34,8 +51,15 @@ public abstract class ToolkitActivity : MauiAppCompatActivity
         ShellTabBarInsetFix.Install(this);
     }
 
+    /// <summary>When the last finger went down (Environment.TickCount64).</summary>
+    internal static long LastTouchTick;
+
+    private static long _touchLoggedAt;
+    private static int _touchesSince;
+
     public override bool DispatchTouchEvent(MotionEvent? e)
     {
+        LogTouch(e);
         // A press outside an open Bubble closes it; the touch itself carries on to its target.
         if (e is not null)
             Bubble.OnTouch(e);
@@ -47,12 +71,35 @@ public abstract class ToolkitActivity : MauiAppCompatActivity
         return base.DispatchTouchEvent(e);
     }
 
+    // One line per 10 s: when touches seem dead, the log shows whether the window still received them.
+    private void LogTouch(MotionEvent? e)
+    {
+        if (e?.ActionMasked != MotionEventActions.Down)
+            return;
+
+        LastTouchTick = System.Environment.TickCount64;
+
+        _touchesSince++;
+        var now = System.Environment.TickCount64;
+        if (now - _touchLoggedAt < 10_000)
+            return;
+
+        _touchLoggedAt = now;
+        ServiceHelper.GetSafe<AppLogger>()?.LogEvent("ui.touch_down", ("count", _touchesSince), ("focus", HasWindowFocus));
+        _touchesSince = 0;
+    }
+
     protected override void OnDestroy()
     {
         // Unloaded is not guaranteed on teardown; an open Bubble would keep this activity's views alive.
         Bubble.Hide(null);
         _popupBack?.Detach();
         _popupBack = null;
+        _overlayBack?.Remove();
+        if (ReferenceEquals(_overlay, _overlayBack))
+            _overlay = null;
+
+        _overlayBack = null;
         _exitGuard?.Remove();
         _exitGuard = null;
         ShellTabBarInsetFix.Uninstall(this);
@@ -94,6 +141,25 @@ public abstract class ToolkitActivity : MauiAppCompatActivity
             _firstPress = now;
             var hint = Localizer.Get("Common_PressBackAgain");
             AppToast.Show(string.IsNullOrEmpty(hint) || hint == "Common_PressBackAgain" ? "Press back again to exit" : hint, duration: TimeSpan.FromMilliseconds(WindowMs));
+        }
+    }
+
+    private sealed class OverlayBackCallback : OnBackPressedCallback
+    {
+        public OverlayBackCallback() : base(false)
+        {
+        }
+
+        public Func<bool>? Handler { get; set; }
+
+        public override void HandleOnBackPressed()
+        {
+            if (Handler?.Invoke() == true)
+                return;
+
+            // Nothing took it: off for this one dispatch so the press falls through to the next callback.
+            Enabled = false;
+            Handler = null;
         }
     }
 
