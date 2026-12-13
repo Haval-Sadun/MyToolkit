@@ -1,5 +1,6 @@
 using System.Collections;
 
+using MyToolkit.Logging;
 using MyToolkit.Theme;
 using UXDivers.Popups;
 using UXDivers.Popups.Maui;
@@ -234,10 +235,13 @@ public sealed class PopupPresenter : IPopupPresenter
         OpenChanged?.Invoke();
         try
         {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
             PopupTheme.Refresh();
+            var themeMs = timer.ElapsedMilliseconds;
             // A popup is a page of its own, outside the shell the chosen language laid out right to left (or left to right): without this its start-aligned text and button order ignore the app's direction.
             popup.FlowDirection = Direction.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
             await Service.PushAsync(popup);
+            ServiceHelper.GetSafe<AppLogger>()?.LogEvent("popup.open", ("kind", popup.GetType().Name), ("theme_ms", themeMs), ("push_ms", timer.ElapsedMilliseconds - themeMs));
             return await tcs.Task;
         }
         finally

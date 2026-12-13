@@ -152,21 +152,30 @@ public static class PopupTheme
         foreach (var (role, uxDiversKey, alias) in ColorRoles)
         {
             if (TryResolveColor(app, role, alias(palette), themeSuffix, out var color))
-                app.Resources[uxDiversKey] = color;
+                SetIfChanged(app, uxDiversKey, color);
         }
 
         // Destructive actions always need some red, even when the app declares none.
         if (!app.Resources.TryGetValue(PopupKit.DangerKey, out _))
-            app.Resources[PopupKit.DangerKey] = FallbackDanger;
+            SetIfChanged(app, PopupKit.DangerKey, FallbackDanger);
 
         foreach (var (role, uxDiversKey, value) in StringRoles)
         {
             // Escape hatch first, then the literal palette value itself.
             if (app.Resources.TryGetValue($"{OverridePrefix}{role}", out var over) && over is string overrideValue)
-                app.Resources[uxDiversKey] = overrideValue;
+                SetIfChanged(app, uxDiversKey, overrideValue);
             else if (value(palette) is { } literal)
-                app.Resources[uxDiversKey] = literal;
+                SetIfChanged(app, uxDiversKey, literal);
         }
+    }
+
+    // Every write re-evaluates every DynamicResource in every live page, even with the same value: Refresh runs on each popup open, so a no-op write must not happen.
+    private static void SetIfChanged(Application app, string key, object value)
+    {
+        if (app.Resources.TryGetValue(key, out var current) && Equals(current, value))
+            return;
+
+        app.Resources[key] = value;
     }
 
     /// <summary>Resolution order: the <c>TK_Popup_{role}{themeSuffix}</c> escape hatch, then the
