@@ -62,13 +62,16 @@ public sealed class AndroidMemoryMonitor : IDisposable
     private static long Stat(global::Android.OS.Debug.MemoryInfo info, string key) => long.TryParse(info.GetMemoryStat(key), out var kb) ? kb / 1024 : -1;
 
     // Every native view costs about five Java references and the runtime frees them only in a collection that stops the UI for about 140 ms per thousand; left alone the count hits Android's 51,200 limit and the app freezes for seconds. So collect early, in a quiet moment.
-    private const int CollectAbove = 6000;
-    private const int CollectAnyway = 14000;
-    private const long QuietMs = 1200;
+    // The threshold rides above what the last collection could not free (live views): at a steady 6k it must not fire every few seconds, each pass stalls playback starts and taps.
+    private const int CollectAbove = 9000;
+    private const int CollectAnyway = 20000;
+    private const int Headroom = 4000;
+    private const long QuietMs = 1500;
 
     private static async Task GovernAsync(PeriodicTimer timer, AppLogger logger, CancellationToken token)
     {
         var lastCollect = 0L;
+        var floor = 0;
         try
         {
             while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
@@ -76,7 +79,8 @@ public sealed class AndroidMemoryMonitor : IDisposable
                 var now = System.Environment.TickCount64;
                 var count = Java.Interop.JniEnvironment.Runtime.GlobalReferenceCount;
                 var quiet = now - ToolkitActivity.LastTouchTick >= QuietMs;
-                if (now - lastCollect < 5_000 || count < CollectAbove || (!quiet && count < CollectAnyway))
+                var threshold = Math.Max(CollectAbove, floor);
+                if (now - lastCollect < 10_000 || count < threshold || (!quiet && count < CollectAnyway))
                     continue;
 
                 lastCollect = now;
@@ -86,7 +90,9 @@ public sealed class AndroidMemoryMonitor : IDisposable
                 // The references are released only once Java collects the peers the .NET collection just let go.
                 Java.Lang.Runtime.GetRuntime()?.Gc();
                 await Task.Delay(1500, token).ConfigureAwait(false);
-                logger.LogEvent("memory.gref_collect", ("before", before), ("after", Java.Interop.JniEnvironment.Runtime.GlobalReferenceCount), ("ms", System.Environment.TickCount64 - now));
+                var after = Java.Interop.JniEnvironment.Runtime.GlobalReferenceCount;
+                floor = after + Headroom;
+                logger.LogEvent("memory.gref_collect", ("before", before), ("after", after), ("ms", System.Environment.TickCount64 - now));
             }
         }
         catch (OperationCanceledException)
