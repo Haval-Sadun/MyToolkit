@@ -1,19 +1,15 @@
 using Android.App;
 using Android.Views;
 using MyToolkit.Controls;
+using MyToolkit.Gestures;
 
 namespace MyToolkit.Platforms.Android;
 
-/// <summary>Routes a sideways drag over a <see cref="SegmentedControl"/>'s content to that control, before any view sees it.
+/// <summary>Routes a sideways drag over a control's zone (a <see cref="SegmentedControl"/>'s content, a <see cref="DragArea"/>'s routed zone) to that control, before any view sees it.
 /// A MAUI pan recognizer on a parent never hears a drag that a scrolling list (RecyclerView) child already took; the activity sees every touch first, so the router can follow the finger itself.
 /// It steps aside for a drag that starts at the screen edge (the system's back gesture), that starts out vertical (a scroll), or that a sideways-scrolling view under the finger can still use (a carousel).</summary>
 public static class SegmentSwipeRouter
 {
-    /// <summary>How far, in dp, a drag must go before it is told apart from a scroll.</summary>
-    private const double DecideAfterDp = 10;
-
-    private const double HorizontalBias = 1.5;
-
     private enum State
     {
         Idle,
@@ -22,23 +18,23 @@ public static class SegmentSwipeRouter
     }
 
     // Weak: a control that was never unregistered must not be kept alive by this static list.
-    private static readonly List<WeakReference<SegmentedControl>> Controls = [];
+    private static readonly List<WeakReference<ISwipeRouted>> Controls = [];
 
     private static State _state = State.Idle;
-    private static SegmentedControl? _active;
+    private static ISwipeRouted? _active;
     private static global::Android.Views.View? _root;
     private static float _downX;
     private static float _downY;
     private static float _startX;
 
-    public static void Register(SegmentedControl control)
+    internal static void Register(ISwipeRouted control)
     {
         Controls.RemoveAll(reference => !reference.TryGetTarget(out _));
         if (!Controls.Any(reference => reference.TryGetTarget(out var known) && known == control))
-            Controls.Add(new WeakReference<SegmentedControl>(control));
+            Controls.Add(new WeakReference<ISwipeRouted>(control));
     }
 
-    public static void Unregister(SegmentedControl control)
+    internal static void Unregister(ISwipeRouted control)
     {
         Controls.RemoveAll(reference => !reference.TryGetTarget(out var known) || known == control);
         if (_active == control)
@@ -93,11 +89,12 @@ public static class SegmentSwipeRouter
         {
             var dx = (e.RawX - _downX) / density;
             var dy = (e.RawY - _downY) / density;
-            if (Math.Abs(dx) < DecideAfterDp && Math.Abs(dy) < DecideAfterDp)
+            var axis = DragRules.RoutedAxis(dx, dy);
+            if (axis == DragAxis.Undecided)
                 return false;
 
             // Up or down first: a scroll, leave it to the list. Sideways but a carousel under the finger can still scroll that way: leave it to the carousel.
-            if (Math.Abs(dx) <= Math.Abs(dy) * HorizontalBias || CanScrollSideways(_root, (int)e.RawX, (int)e.RawY, dx < 0 ? 1 : -1) || !control.TryBeginDrag())
+            if (axis != DragAxis.Horizontal || CanScrollSideways(_root, (int)e.RawX, (int)e.RawY, dx < 0 ? 1 : -1) || !control.TryBeginDrag())
             {
                 Reset();
                 return false;
@@ -153,6 +150,10 @@ public static class SegmentSwipeRouter
             return false;
 
         // Only views a finger scrolls sideways count; Shell's page pager (a ViewPager2 holding a RecyclerView) says it can scroll for its page order, not for the finger.
+        // A slider (seek bar) is dragged sideways by the finger too.
+        if (view is global::Android.Widget.AbsSeekBar)
+            return true;
+
         var scrolls = view is global::Android.Widget.HorizontalScrollView || view is AndroidX.RecyclerView.Widget.RecyclerView { } list && list.GetLayoutManager()?.CanScrollHorizontally() == true;
         if (scrolls && view.Parent is not AndroidX.ViewPager2.Widget.ViewPager2 && view.CanScrollHorizontally(direction))
             return true;
@@ -170,11 +171,11 @@ public static class SegmentSwipeRouter
     }
 
     /// <summary>The control whose content is on screen under this point.</summary>
-    private static SegmentedControl? FindControl(float rawX, float rawY)
+    private static ISwipeRouted? FindControl(float rawX, float rawY)
     {
         foreach (var reference in Controls)
         {
-            if (!reference.TryGetTarget(out var control) || control.SwipeTarget?.Handler?.PlatformView is not global::Android.Views.View target || !target.IsShown)
+            if (!reference.TryGetTarget(out var control) || control.SwipeZone?.Handler?.PlatformView is not global::Android.Views.View target || !target.IsShown)
                 continue;
 
             var location = new int[2];

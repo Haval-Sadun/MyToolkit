@@ -50,6 +50,9 @@ public static class DragOutcomeNames
 public sealed class DragGestureStartingEventArgs : EventArgs
 {
     public bool Cancel { get; set; }
+
+    /// <summary>True when the platform router (see <see cref="DragArea.RoutedZone"/>) starts a sideways drag, false for the pan on the source.</summary>
+    public bool IsRouted { get; init; }
 }
 
 /// <summary>What a dismiss or reveal drag looks like at one moment.</summary>
@@ -80,10 +83,13 @@ public readonly record struct DragFinishedEventArgs(DragAxis Axis, DragOutcome O
 /// <code>&lt;tk:DragArea Source="{x:Reference Card}" NextCommand="{Binding NextCommand}" PreviousCommand="{Binding PreviousCommand}" /&gt;</code>
 /// </summary>
 /// <remarks>Colours come from the PrimaryContainer and OnPrimaryContainer <see cref="ThemeColors"/> tokens.</remarks>
-public sealed partial class DragArea : ContentView
+public sealed partial class DragArea : ContentView, ISwipeRouted
 {
     /// <summary>The view the pan sits on; its width is the skip's extent.</summary>
     public static readonly BindableProperty SourceProperty = BindableProperty.Create(nameof(Source), typeof(View), typeof(DragArea), null, propertyChanged: (b, o, n) => ((DragArea)b).OnSourceChanged((View?)o, (View?)n));
+
+    /// <summary>The view whose sideways drags skip, followed from raw touches (Android, Windows) so a scrolling list inside it cannot swallow them.</summary>
+    public static readonly BindableProperty RoutedZoneProperty = BindableProperty.Create(nameof(RoutedZone), typeof(View), typeof(DragArea), null, propertyChanged: (b, o, n) => ((DragArea)b).OnRoutedZoneChanged());
 
     /// <summary>False while the area should do nothing (a sheet that is not open).</summary>
     public static readonly BindableProperty IsDragEnabledProperty = BindableProperty.Create(nameof(IsDragEnabled), typeof(bool), typeof(DragArea), true);
@@ -156,6 +162,9 @@ public sealed partial class DragArea : ContentView
     private int _version;
     private bool _dismissing;
     private double _dismissDistance;
+    private bool _routed;
+    private int _routeId;
+    private View? _zone;
     private bool _revealing;
     private bool _revealCommitted;
     private double _revealDistance;
@@ -212,6 +221,12 @@ public sealed partial class DragArea : ContentView
     {
         get => (View?)GetValue(SourceProperty);
         set => SetValue(SourceProperty, value);
+    }
+
+    public View? RoutedZone
+    {
+        get => (View?)GetValue(RoutedZoneProperty);
+        set => SetValue(RoutedZoneProperty, value);
     }
 
     public bool IsDragEnabled
@@ -454,9 +469,115 @@ public sealed partial class DragArea : ContentView
         _targets = null;
         if (Source is { } source && !source.GestureRecognizers.Contains(_pan))
             source.GestureRecognizers.Add(_pan);
+
+        AttachRouter();
     }
 
-    private void OnUnloaded(object? sender, EventArgs e) => Source?.GestureRecognizers.Remove(_pan);
+    private void OnRoutedZoneChanged()
+    {
+        if (IsLoaded)
+            AttachRouter();
+    }
+
+    // The zone's native view may appear after Loaded, so it is registered again when its handler changes.
+    private void AttachRouter()
+    {
+        DetachRouter();
+#if ANDROID || WINDOWS
+        if (RoutedZone is not { } zone)
+            return;
+
+        _zone = zone;
+        zone.HandlerChanged += OnZoneHandlerChanged;
+        RegisterRouter();
+#endif
+    }
+
+    private void DetachRouter()
+    {
+        if (_zone is not null)
+            _zone.HandlerChanged -= OnZoneHandlerChanged;
+
+        _zone = null;
+#if ANDROID
+        MyToolkit.Platforms.Android.SegmentSwipeRouter.Unregister(this);
+#elif WINDOWS
+        MyToolkit.Platforms.Windows.SwipePointerRouter.Unregister(this);
+#endif
+    }
+
+    private void OnZoneHandlerChanged(object? sender, EventArgs e)
+    {
+#if ANDROID
+        MyToolkit.Platforms.Android.SegmentSwipeRouter.Unregister(this);
+#elif WINDOWS
+        MyToolkit.Platforms.Windows.SwipePointerRouter.Unregister(this);
+#endif
+        RegisterRouter();
+    }
+
+    private void RegisterRouter()
+    {
+#if ANDROID
+        MyToolkit.Platforms.Android.SegmentSwipeRouter.Register(this);
+#elif WINDOWS
+        MyToolkit.Platforms.Windows.SwipePointerRouter.Register(this);
+#endif
+    }
+
+    private void OnUnloaded(object? sender, EventArgs e)
+    {
+        Source?.GestureRecognizers.Remove(_pan);
+        DetachRouter();
+        _routed = false;
+    }
+
+    View? ISwipeRouted.SwipeZone => RoutedZone;
+
+    // The router follows the finger itself from here: the pan on the source is ignored until the drag ends.
+    bool ISwipeRouted.TryBeginDrag()
+    {
+        if (_skipping || !SkipClaims || !IsDragEnabled)
+            return false;
+
+        Gesture.Update(PanPhase.Started, 0, 0, Stopwatch.GetTimestamp());
+        Begin(routed: true);
+        if (_ignoring)
+            return false;
+
+        _routed = true;
+        _routeId++;
+        return true;
+    }
+
+    void ISwipeRouted.DragTo(double dx)
+    {
+        Gesture.Update(PanPhase.Running, dx, 0, Stopwatch.GetTimestamp());
+        Move();
+    }
+
+    void ISwipeRouted.EndDrag(double dx) => _ = EndRoutedAsync(dx);
+
+    private async Task EndRoutedAsync(double dx)
+    {
+        var id = _routeId;
+        try
+        {
+            var cancelled = dx == 0;
+            Gesture.Update(cancelled ? PanPhase.Canceled : PanPhase.Completed, dx, 0, Stopwatch.GetTimestamp());
+            await EndAsync(cancelled);
+        }
+        catch (Exception ex)
+        {
+            ServiceHelper.GetSafe<AppLogger>()?.LogErrorEvent("ui.drag_failed", ex);
+        }
+        finally
+        {
+            // A newer drag may have started meanwhile; it owns the flag now.
+            if (id == _routeId)
+                _routed = false;
+        }
+    }
 
     private void OnSourceChanged(View? old, View? source)
     {
@@ -481,8 +602,8 @@ public sealed partial class DragArea : ContentView
 
     private async Task PanAsync(PanUpdatedEventArgs e)
     {
-        // A skip is sliding the content out and in: nothing new starts until it is done.
-        if (_skipping)
+        // A skip is sliding the content out and in: nothing new starts until it is done. A routed drag is followed by the router.
+        if (_skipping || _routed)
             return;
 
         var gesture = Gesture;
@@ -520,9 +641,9 @@ public sealed partial class DragArea : ContentView
         }
     }
 
-    private void Begin()
+    private void Begin(bool routed = false)
     {
-        var starting = new DragGestureStartingEventArgs();
+        var starting = new DragGestureStartingEventArgs { IsRouted = routed };
         Starting?.Invoke(this, starting);
         _ignoring = !IsDragEnabled || starting.Cancel;
         if (_ignoring)
@@ -548,6 +669,13 @@ public sealed partial class DragArea : ContentView
     }
 
     // ── what a move means ─────────────────────────────────────────────
+
+    // Where a router exists, a sideways skip comes from it alone; the pan keeps the vertical drags.
+#if ANDROID || WINDOWS
+    private bool RoutesSkip => RoutedZone is not null;
+#else
+    private bool RoutesSkip => false;
+#endif
 
     private bool SkipClaims => IsSkipEnabled && (NextCommand is not null || PreviousCommand is not null);
 
@@ -591,7 +719,7 @@ public sealed partial class DragArea : ContentView
 
         if (axis == DragAxis.Horizontal)
         {
-            if (SkipClaims)
+            if (SkipClaims && (!RoutesSkip || _routed))
                 FollowSkip(gesture.X);
 
             return;
@@ -646,7 +774,7 @@ public sealed partial class DragArea : ContentView
             return;
         }
 
-        if (axis == DragAxis.Horizontal && SkipClaims)
+        if (axis == DragAxis.Horizontal && SkipClaims && (!RoutesSkip || _routed))
             outcome = await FinishSkipAsync(release);
         else
             await RestSkipAsync();

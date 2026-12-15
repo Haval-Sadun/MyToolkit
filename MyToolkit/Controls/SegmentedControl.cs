@@ -1,4 +1,5 @@
 using Microsoft.Maui.Controls.Shapes;
+using MyToolkit.Gestures;
 using MyToolkit.Services;
 using MyToolkit.Theme;
 
@@ -7,7 +8,7 @@ namespace MyToolkit.Controls;
 /// <summary>A two-way switch drawn as a pill with two segments, for dividing a page into two parts (Music / Audiobooks). Tapping a segment picks it; a raised thumb slides under the chosen one. Give it a <see cref="SwipeTarget"/> (the content it switches) and the content follows the finger as it is dragged sideways, then slides to the other segment, or springs back when let go early; a swipe on the pill switches too.
 /// A drag that began at a screen edge is ignored (see <see cref="EdgeSwipeGuard"/>), so the system's back gesture keeps working there, and one that starts out vertical is left to the content's own scrolling. On Android a drag is routed from the activity (see <c>SegmentSwipeRouter</c>: the app calls it from <c>DispatchTouchEvent</c>), elsewhere it is a pan gesture.</summary>
 /// <remarks>Generic, no app types, like <see cref="PillButton"/>: colors come from the palette tokens (<c>SurfaceContainerHigh</c>, <c>SurfaceVariant</c>, <c>OnSurface</c>, <c>OnSurfaceVariant</c>).</remarks>
-public sealed class SegmentedControl : ContentView
+public sealed class SegmentedControl : ContentView, ISwipeRouted
 {
     /// <summary>The swipe distance, in dp, that counts as a swipe on the pill.</summary>
     private const uint SwipeThreshold = 80;
@@ -251,6 +252,14 @@ public sealed class SegmentedControl : ContentView
         _drag = Drag.Idle;
         _animating = false;
     }
+
+    View? ISwipeRouted.SwipeZone => SwipeTarget;
+
+    bool ISwipeRouted.TryBeginDrag() => TryBeginDrag();
+
+    void ISwipeRouted.DragTo(double dx) => DragTo(dx);
+
+    void ISwipeRouted.EndDrag(double dx) => EndDrag(dx);
 
     /// <summary>Android: the router starts a drag. False while the content is still settling from the last one.</summary>
     internal bool TryBeginDrag()

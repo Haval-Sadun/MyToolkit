@@ -84,6 +84,15 @@ public sealed record DragRules(
     /// <summary>The part of a drag (or of a speed) that goes the way of <paramref name="direction"/>: positive along it, negative when the finger went back the other way.</summary>
     public static double Along(DragDirection direction, double x, double y) => Sign(direction) * (IsVertical(direction) ? y : x);
 
+    /// <summary>The axis for a platform router that follows raw touches: 10 dip to decide, sideways only when clearly so (1.5x).</summary>
+    public static DragAxis RoutedAxis(double dx, double dy)
+    {
+        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) < 10)
+            return DragAxis.Undecided;
+
+        return Math.Abs(dx) > Math.Abs(dy) * 1.5 ? DragAxis.Horizontal : DragAxis.Vertical;
+    }
+
     public DragAxis DecideAxis(double dx, double dy)
     {
         var horizontal = Math.Abs(dx);
