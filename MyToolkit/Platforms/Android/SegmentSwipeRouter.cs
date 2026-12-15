@@ -26,7 +26,7 @@ public static class SegmentSwipeRouter
 
     private static State _state = State.Idle;
     private static SegmentedControl? _active;
-    private static global::Android.Views.View? _downView;
+    private static global::Android.Views.View? _root;
     private static float _downX;
     private static float _downY;
     private static float _startX;
@@ -59,7 +59,7 @@ public static class SegmentSwipeRouter
                     _active = control;
                     _downX = e.RawX;
                     _downY = e.RawY;
-                    _downView = HitView(activity.Window?.DecorView, (int)e.RawX, (int)e.RawY);
+                    _root = activity.Window?.DecorView;
                     _state = State.Pending;
                 }
 
@@ -97,7 +97,7 @@ public static class SegmentSwipeRouter
                 return false;
 
             // Up or down first: a scroll, leave it to the list. Sideways but a carousel under the finger can still scroll that way: leave it to the carousel.
-            if (Math.Abs(dx) <= Math.Abs(dy) * HorizontalBias || CanScrollSideways(dx < 0 ? 1 : -1) || !control.TryBeginDrag())
+            if (Math.Abs(dx) <= Math.Abs(dy) * HorizontalBias || CanScrollSideways(_root, (int)e.RawX, (int)e.RawY, dx < 0 ? 1 : -1) || !control.TryBeginDrag())
             {
                 Reset();
                 return false;
@@ -136,17 +136,33 @@ public static class SegmentSwipeRouter
     {
         _state = State.Idle;
         _active = null;
-        _downView = null;
+        _root = null;
     }
 
     private static float Density(Activity? activity) => (activity ?? global::Microsoft.Maui.ApplicationModel.Platform.CurrentActivity)?.Resources?.DisplayMetrics?.Density is { } density and > 0 ? density : 1;
 
-    /// <summary>Whether the view the finger went down on, or any parent of it, can still scroll sideways in that direction (a carousel).</summary>
-    private static bool CanScrollSideways(int direction)
+    /// <summary>Whether any visible view under the finger (not only the topmost: an overlay or wrapper can sit over a sideways list) can still scroll that way.</summary>
+    private static bool CanScrollSideways(global::Android.Views.View? view, int x, int y, int direction)
     {
-        for (var view = _downView; view is not null; view = view.Parent as global::Android.Views.View)
+        if (view is null || view.Visibility != ViewStates.Visible)
+            return false;
+
+        var location = new int[2];
+        view.GetLocationOnScreen(location);
+        if (x < location[0] || x >= location[0] + view.Width || y < location[1] || y >= location[1] + view.Height)
+            return false;
+
+        // Only views a finger scrolls sideways count; Shell's page pager (a ViewPager2 holding a RecyclerView) says it can scroll for its page order, not for the finger.
+        var scrolls = view is global::Android.Widget.HorizontalScrollView || view is AndroidX.RecyclerView.Widget.RecyclerView { } list && list.GetLayoutManager()?.CanScrollHorizontally() == true;
+        if (scrolls && view.Parent is not AndroidX.ViewPager2.Widget.ViewPager2 && view.CanScrollHorizontally(direction))
+            return true;
+
+        if (view is not ViewGroup group)
+            return false;
+
+        for (var i = 0; i < group.ChildCount; i++)
         {
-            if (view.CanScrollHorizontally(direction))
+            if (CanScrollSideways(group.GetChildAt(i), x, y, direction))
                 return true;
         }
 
@@ -168,26 +184,5 @@ public static class SegmentSwipeRouter
         }
 
         return null;
-    }
-
-    /// <summary>The deepest visible view under this screen point.</summary>
-    private static global::Android.Views.View? HitView(global::Android.Views.View? root, int x, int y)
-    {
-        if (root is not ViewGroup group)
-            return root;
-
-        for (var i = group.ChildCount - 1; i >= 0; i--)
-        {
-            var child = group.GetChildAt(i);
-            if (child is null || child.Visibility != ViewStates.Visible)
-                continue;
-
-            var location = new int[2];
-            child.GetLocationOnScreen(location);
-            if (x >= location[0] && x < location[0] + child.Width && y >= location[1] && y < location[1] + child.Height)
-                return HitView(child, x, y) ?? child;
-        }
-
-        return root;
     }
 }
