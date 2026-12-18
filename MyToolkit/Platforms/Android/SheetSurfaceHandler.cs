@@ -36,7 +36,9 @@ internal sealed class SheetSurfaceHandler : ContentViewHandler
             {
                 case MotionEventActions.Down:
                     Begin(e);
-                    return base.DispatchTouchEvent(e);
+                    // Always take the touch: a bare spot (the handle) has no child to take it, and a group that declines never sees the moves that follow.
+                    base.DispatchTouchEvent(e);
+                    return true;
 
                 case MotionEventActions.Move:
                     Sample(e);
