@@ -20,7 +20,7 @@ public sealed class NetworkStatus : INetworkStatus, IDisposable
     }
 
     // The network changed: a "host not found" from the old one says nothing about the new one.
-    private static void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e) => Ipv4FirstConnector.ForgetUnresolvable();
+    private static void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e) => HappyEyeballsConnector.ForgetUnresolvable();
 
     public void Dispose()
     {

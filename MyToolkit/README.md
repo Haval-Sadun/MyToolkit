@@ -197,7 +197,7 @@ The pure part is `ToolkitChecks` (platform-free, unit-tested); the default `Tool
 | Popups and toasts | `IPopupPresenter`, `PopupTheme`, `PopupPalette`, `AppToast`, bottom sheets (`ChooseAsync`, `ToggleAsync`, `PickActionAsync`, `RunActionAsync`) |
 | Controls | `IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `SettingsScaffold`, `DetailHeader`, `DetailTopBar`, `EmptyStateView`, `BarChartView`, `ProgressRing`, `PercentBar`, `SkeletonView`, `LazyView`, `FitRowLayout`, `FixedCellGridView`, `EdgeFade` |
 | Gestures | `DragArea` (every swipe and drag, see Swipes and drags), `DragRules` (its numbers, `DragGesture` and the velocity tracker), `PropertyChangeWait` |
-| Networking | `ResilientHttp.Create()` (an `HttpClient` with gzip, IPv4-first connect, QUIC with a TCP fallback per site, one retry on a stale pooled connection), `ResilientHttpOptions`, `ResilientHttpHandler`, `QuicHealth`, `INetworkStatus`. One client per concern (metadata, streaming, downloads). Pass `QuicTransport` where .NET has no QUIC (Android: a Cronet handler, kept in the app so the toolkit needs no Cronet package). |
+| Networking | `ResilientHttp.Create()` (an `HttpClient` with gzip, Happy Eyeballs connect, HTTP/3 or TCP by one setting with no fallback, one retry on a stale pooled connection), `ResilientHttpOptions`, `ResilientHttpHandler`, `INetworkStatus`. One client per concern (metadata, streaming, downloads). Pass `QuicTransport` where .NET has no QUIC (Android: a Cronet handler, kept in the app so the toolkit needs no Cronet package). |
 | Networking extras | `LoopbackServer` (a loopback HTTP server on a free port), `HttpByteRange` (token path, `Range` parsing, 206 headers, ranged copy) |
 | Device transfer | `BeamProtocol` (tag, link scheme, port, code length), `BeamSender`, `BeamReceiver`, `BeamLink`: a file between two devices on one network, unlocked by a code (AES-GCM, PBKDF2); an app only receives beams of its own tag |
 | QR | `QrImage.Png(text)`, `IQrScanner` / `NoQrScanner` (the scanner itself stays in the app: camera code needs platform packages) |
@@ -395,23 +395,21 @@ var media = ResilientHttp.Create(options: new ResilientHttpOptions
 #if ANDROID
     QuicTransport = new CronetHttpHandler(),                                               // Android only (MyToolkit.Platforms.Android)
 #endif
-    OnQuicRescue = () => ShowBlockedTcpHint(),
 });
 ```
 
 What every client does:
 - **gzip and healthy pooling.** Idle connections retire after 30 s and live at most 10 min, so a stale one is rarely reused and DNS is re-resolved now and then.
-- **IPv4 first.** Many VPNs advertise an IPv6 route that drops packets; `Ipv4FirstConnector` tries IPv4, then IPv6, and does not look up a host that failed to resolve again for a minute.
-- **QUIC, then TCP.** An https GET without a body goes over HTTP/3 first and falls back to TCP; some company VPNs reset TCP but let QUIC through. The verdict is kept per site (`QuicHealth`, last two host labels), so one site without HTTP/3 never switches QUIC off for the others. A site QUIC has answered gets 8 s, an unknown one 3 s (the first request to a site without HTTP/3 pays that wait once), and a refusing site goes straight to TCP for 10 min.
+- **Happy Eyeballs, never one slow address.** `HappyEyeballsConnector` starts IPv6 and IPv4 addresses alternating (IPv6 first), begins the next address after 250 ms while the earlier ones keep going, gives each attempt 4 s, and takes the first to connect. A dead address (a VPN IPv6 route, a CDN node that is down) costs a fraction of a second, not the OS connect timeout. A host that failed to resolve is not looked up again for a few seconds.
+- **One transport, no fallback.** `UseQuic` decides: on, an https GET without a body goes over HTTP/3 and waits at most `QuicTimeout` (8 s) for the response headers, then fails; off, everything goes over TCP. A failure is reported, never retried on the other transport. A platform with no HTTP/3 stack stays on TCP.
 - **Stale connection retry.** A pooled connection the server had closed is retried once on a fresh one, for requests that can be sent again (no body, bytes or JSON).
 
 | Option | Does |
 |---|---|
-| `UseQuic` | Off sends TCP first and tries QUIC only when TCP fails. |
+| `UseQuic` | On: eligible requests use HTTP/3. Off: TCP. Read per request. |
 | `QuicTransport` | Carries HTTP/3 where .NET has no QUIC (Android). The app owns and may share it. On Android pass the toolkit's `CronetHttpHandler` (Chrome's network stack, embedded: no Play Services needed). |
-| `ShouldTryQuic` | Narrows which requests may try QUIC (all https GETs by default). |
-| `OnQuicRescue` | QUIC got through after TCP failed while `UseQuic` was off: tell the user their network blocks TCP. |
-| `Log`, `Health`, `QuicTimeout`, `ProbeTimeout`, `BlockFor` | Logging (default: `AppLogger` if the app has one), the shared per-site state, and the timings above. |
+| `ShouldTryQuic` | Narrows which requests may use HTTP/3 when it is on (all https GETs by default). |
+| `Log`, `QuicTimeout` | Logging (default: `AppLogger` if the app has one) and the HTTP/3 header wait. |
 
 All of it is platform-free and unit-tested without a network (fake handlers, injected clock). `INetworkStatus` (online, unmetered) lives beside it.
 
