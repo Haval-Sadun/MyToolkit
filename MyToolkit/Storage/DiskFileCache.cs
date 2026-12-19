@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace MyToolkit.Storage;
 
 /// <summary>Size-capped disk cache of downloaded or streamed files, one complete file per key, filled as a side effect of something else (a stream proxy, a download) so the same item works offline later.
-/// Writes can resume: a partial file is continued from where it ended. An entry only counts as "retained" (listed as cached, evicted last) once the app calls <see cref="Retain"/>: for example, a song listened to nearly to its end, since one skipped early may not be wanted. When the cap is hit, entries that were not retained go first, then retained ones least-recently-used first.
+/// Writes can resume: a partial file is continued from where it ended. An entry only counts as "retained" (listed as cached, evicted last) once the app calls <see cref="Retain"/>: for example, a song listened to nearly to its end, since one skipped early may not be wanted. When the cap is hit, entries the app marked expendable go first, then entries that were not retained, then retained ones; within each, the least used (see <see cref="SetUseCounts"/>) and then the least recently used first.
 /// Never throws: a disk problem only means "not cached". Pure (directory passed in), so it is unit-tested. Platform-free.</summary>
 public class DiskFileCache
 {
@@ -24,6 +24,10 @@ public class DiskFileCache
 
     /// <summary>Entries retained while their file was still being written; retained once it is committed.</summary>
     private readonly ConcurrentDictionary<string, byte> _retainedWhileWriting = new();
+    /// <summary>Keys the app marked as least wanted: evicted before everything else, until used or rewritten.</summary>
+    private readonly ConcurrentDictionary<string, byte> _expendableKeys = new();
+    /// <summary>How often each entry was used, from the app: among entries of the same kind, the least used is evicted first.</summary>
+    private readonly ConcurrentDictionary<string, int> _useCounts = new();
     private readonly object _evictLock = new();
     private long _maxBytes;
     private int _initialized;
@@ -44,6 +48,9 @@ public class DiskFileCache
         _defaultExtension = defaultExtension;
     }
 
+    /// <summary>A commit had to delete files to fit the cap: the cache is full. Raised on whatever thread committed, outside the lock; not for a cap the app lowered itself.</summary>
+    public event Action? Full;
+
     /// <summary>An entry became retained (true: retained and cached) or stopped being retained (false: evicted, removed or deleted). Raised on whatever thread made the change.</summary>
     public event Action<string, bool>? EntryChanged;
 
@@ -58,13 +65,39 @@ public class DiskFileCache
         Volatile.Write(ref _maxBytes, maxBytes);
         List<string> evicted;
         lock (_evictLock)
-            evicted = EvictToCap();
+            evicted = EvictToCap(out _);
 
         RaiseAll(evicted, cached: false);
     }
 
+    /// <summary>Replaces how often each entry was used for the entries that exist now; an entry cached after this call counts as the most used, so a fresh song is never the first to go. Among entries evicted together, fewer uses go first, then the least recently used.</summary>
+    public void SetUseCounts(IReadOnlyDictionary<string, int> counts)
+    {
+        // Under the eviction lock: an eviction must not see the old counts half-replaced.
+        lock (_evictLock)
+        {
+            _useCounts.Clear();
+            foreach (var (key, count) in counts)
+                _useCounts[SafeKey(key)] = count;
+        }
+    }
+
+    /// <summary>Replaces the set of entries to evict first when the cache is over its cap, retained or not. An entry leaves the set when it is read or rewritten.</summary>
+    public void SetExpendable(IEnumerable<string> keys)
+    {
+        lock (_evictLock)
+        {
+            _expendableKeys.Clear();
+            foreach (var key in keys)
+                _expendableKeys.TryAdd(SafeKey(key), 0);
+        }
+    }
+
     /// <summary>Loads the index now — call off the UI thread at startup, so the first <see cref="Contains"/> from a list row does not scan the folder.</summary>
     public void Initialize() => EnsureInitialized();
+
+    /// <summary>Whether a request is writing <paramref name="key"/> right now. From memory.</summary>
+    public bool IsWriting(string key) => _activeWriters.ContainsKey(SafeKey(key));
 
     /// <summary>Whether <paramref name="key"/> was retained and is cached: what lists and badges show. From memory, never touches disk.</summary>
     public bool IsRetained(string key) => _retainedKeys.ContainsKey(SafeKey(key));
@@ -176,6 +209,7 @@ public class DiskFileCache
             return null;
         }
 
+        _expendableKeys.TryRemove(SafeKey(key), out _);
         try
         {
             File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
@@ -357,6 +391,7 @@ public class DiskFileCache
     internal bool EndWrite(string key, string? extension, long total, long written)
     {
         var newlyRetained = false;
+        var evictedAny = false;
         List<string> evicted;
         try
         {
@@ -368,12 +403,13 @@ public class DiskFileCache
             {
                 File.Move(PartPath(key, total), Path.Combine(_directory, FileName(key, extension)), overwrite: true);
                 _completeKeys.TryAdd(SafeKey(key), 0);
+                _expendableKeys.TryRemove(SafeKey(key), out _);
 
                 // Retained while it was still downloading: it is retained from the start, so the eviction below spares it.
                 if (_retainedWhileWriting.ContainsKey(SafeKey(key)))
                     newlyRetained = DoRetain(SafeKey(key));
 
-                evicted = EvictToCap();
+                evicted = EvictToCap(out evictedAny);
             }
         }
         catch (Exception ex)
@@ -392,15 +428,19 @@ public class DiskFileCache
             Raise(SafeKey(key), cached: true);
 
         RaiseAll(evicted, cached: false);
+        if (evictedAny)
+            RaiseFull();
+
         return _completeKeys.ContainsKey(SafeKey(key));
     }
 
-    /// <summary>Deletes complete files until the cache fits its cap: entries that were not retained first, then retained ones least-recently-used first.
+    /// <summary>Deletes complete files until the cache fits its cap: expendable entries first, then entries that were not retained, then retained ones; within each, least used then least recently used first.
     /// Returns the evicted keys that were retained (the only ones a list showed). Caller holds <see cref="_evictLock"/>.</summary>
-    private List<string> EvictToCap()
+    private List<string> EvictToCap(out bool any)
     {
+        any = false;
         var evicted = new List<string>();
-        var files = CompleteFiles().OrderBy(f => _retainedKeys.ContainsKey(KeyOf(f.Name)) ? 1 : 0).ThenBy(f => f.LastWriteTimeUtc).ToList();
+        var files = CompleteFiles().OrderBy(f => _expendableKeys.ContainsKey(KeyOf(f.Name)) ? 0 : _retainedKeys.ContainsKey(KeyOf(f.Name)) ? 2 : 1).ThenBy(f => _useCounts.TryGetValue(KeyOf(f.Name), out var uses) ? uses : int.MaxValue).ThenBy(f => f.LastWriteTimeUtc).ToList();
         var size = files.Sum(f => f.Length);
         var maxBytes = MaxBytes;
         foreach (var file in files)
@@ -413,6 +453,7 @@ public class DiskFileCache
                 continue;
 
             size -= length;
+            any = true;
             _completeKeys.TryRemove(KeyOf(file.Name), out _);
             if (Unretain(KeyOf(file.Name)))
                 evicted.Add(KeyOf(file.Name));
@@ -496,6 +537,19 @@ public class DiskFileCache
 
         // Rows built during the scan read "not cached": announcing each retained entry lets them catch up.
         RaiseAll(found, cached: true);
+    }
+
+    private void RaiseFull()
+    {
+        try
+        {
+            Full?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            // A subscriber's bug must not break caching.
+            Warn("notify full cache", ex);
+        }
     }
 
     private void Raise(string key, bool cached)
