@@ -19,8 +19,14 @@ public sealed class NetworkStatus : INetworkStatus, IDisposable
         }
     }
 
-    // The network changed: a "host not found" from the old one says nothing about the new one.
-    private static void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e) => HappyEyeballsConnector.ForgetUnresolvable();
+    // The network changed: a "host not found" or a QUIC session from the old one says nothing about the new one.
+    private static void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e)
+    {
+        HappyEyeballsConnector.ForgetUnresolvable();
+#if ANDROID
+        Platforms.Android.CronetHttpHandler.ResetAll("network_changed");
+#endif
+    }
 
     public void Dispose()
     {

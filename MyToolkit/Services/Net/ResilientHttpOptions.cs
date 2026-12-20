@@ -17,4 +17,10 @@ public sealed class ResilientHttpOptions
 
     /// <summary>How long an HTTP/3 request may wait for its response headers before it fails.</summary>
     public TimeSpan QuicTimeout { get; init; } = TimeSpan.FromSeconds(8);
+
+    /// <summary>An HTTP/3 request its caller gave up on after waiting this long for headers resets the transport's session to that host (<see cref="IQuicSessionReset"/>), so a retry does not land on the same stuck session. Null or zero never resets.</summary>
+    public TimeSpan? ResetAbandonedQuicAfter { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>How long a TCP request may wait for its response headers before it fails; the response body is never limited and a large request body is not timed. Null or zero waits for <see cref="HttpClient.Timeout"/>.</summary>
+    public TimeSpan? HeaderTimeout { get; init; } = TimeSpan.FromSeconds(10);
 }

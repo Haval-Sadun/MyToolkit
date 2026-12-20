@@ -1,4 +1,7 @@
 using System.Net;
+using MyToolkit.Logging;
+using MyToolkit.Services;
+using MyToolkit.Services.Net;
 using Java.Nio;
 using Java.Util.Concurrent;
 using Xamarin.Chromium.CroNet;
@@ -6,15 +9,73 @@ using Xamarin.Chromium.CroNet;
 namespace MyToolkit.Platforms.Android;
 
 /// <summary>HTTP/3 for Android, where .NET has no QUIC: GETs go through Chrome's network stack (Cronet), with a QUIC hint so the first request already uses it.</summary>
-public sealed class CronetHttpHandler : HttpMessageHandler
+public sealed class CronetHttpHandler : HttpMessageHandler, IQuicSessionReset
 {
     private const int MaxEngines = 6;
+    private const long ResetThrottleMs = 5000;
+    private const long MinEngineAgeForTimeoutMs = 10_000;
     private const int ReadBufferBytes = 64 * 1024;
 
     // Shared by every client: engines are heavy. One per media host, because a QUIC hint is fixed when the engine is built and the rrN---sn-xxx hosts differ per video.
     private static readonly Dictionary<string, EngineSlot> Engines = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Lock EngineLock = new();
     private static readonly IExecutor Executor = Executors.NewCachedThreadPool()!;
+    private static readonly Dictionary<string, long> LastResetTicks = new(StringComparer.OrdinalIgnoreCase);
+
+    public void ResetSession(string host, string reason) => Reset(host, reason, afterTimeout: true);
+
+    /// <summary>Drops every engine, e.g. after the device switched networks: sessions on the old one are dead.</summary>
+    public static void ResetAll(string reason)
+    {
+        string[] hosts;
+        lock (EngineLock)
+            hosts = [.. Engines.Keys];
+
+        foreach (var host in hosts)
+            Reset(host, reason, force: true);
+    }
+
+    // Fresh engine = fresh QUIC session, old requests finish first; throttled per host unless forced (network change).
+    private static void Reset(string host, string reason, EngineSlot? failedOn = null, bool afterTimeout = false, bool force = false)
+    {
+        EngineSlot? idle = null;
+        lock (EngineLock)
+        {
+            // A failure on an engine that was already replaced says nothing about the new one.
+            if (!Engines.TryGetValue(host, out var slot) || (failedOn is not null && failedOn != slot))
+                return;
+
+            // A header timeout takes 8 s: one on an engine younger than that started on its predecessor.
+            var now = Environment.TickCount64;
+            if (!force && afterTimeout && now - slot.CreatedTicks < MinEngineAgeForTimeoutMs)
+                return;
+
+            if (!force && LastResetTicks.TryGetValue(host, out var last) && now - last < ResetThrottleMs)
+                return;
+
+            if (LastResetTicks.Count >= 64)
+                LastResetTicks.Clear();
+
+            LastResetTicks[host] = now;
+            Engines.Remove(host);
+            slot.Retired = true;
+            if (slot.InFlight == 0)
+                idle = slot;
+        }
+
+        idle?.ShutdownLater();
+        ServiceHelper.GetSafe<AppLogger>()?.LogEvent("cronet.engine_reset", ("host", host), ("reason", reason));
+    }
+
+    // Errors that mean the session or path is dead, so a new engine can help; offline, DNS and refused connections would fail on a new one too.
+    private static string? ResetReason(CronetException? error) => (error as NetworkException)?.ErrorCode switch
+    {
+        NetworkException.ErrorQuicProtocolFailed => "quic_protocol",
+        NetworkException.ErrorTimedOut => "timed_out",
+        NetworkException.ErrorConnectionTimedOut => "connection_timed_out",
+        NetworkException.ErrorNetworkChanged => "network_changed",
+        _ => null,
+    };
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -61,7 +122,7 @@ public sealed class CronetHttpHandler : HttpMessageHandler
                     .EnableQuic(true)!
                     .EnableHttp2(true)!
                     .AddQuicHint(host, 443, 443)!;
-                slot = new EngineSlot(builder.Build()!);
+                slot = new EngineSlot(builder.Build()!, host);
                 Engines[host] = slot;
             }
 
@@ -69,7 +130,7 @@ public sealed class CronetHttpHandler : HttpMessageHandler
             slot.LastUsedTicks = Environment.TickCount64;
         }
 
-        evicted?.Shutdown();
+        evicted?.ShutdownLater();
         return slot;
     }
 
@@ -95,22 +156,35 @@ public sealed class CronetHttpHandler : HttpMessageHandler
         return evicted;
     }
 
-    private sealed class EngineSlot(CronetEngine engine)
+    private sealed class EngineSlot(CronetEngine engine, string host)
     {
         public CronetEngine Engine { get; } = engine;
 
         public int InFlight;
 
+        public long CreatedTicks { get; } = Environment.TickCount64;
+
         public long LastUsedTicks;
+
+        // Reset and out of the cache: shut down once its last request ends.
+        public bool Retired;
 
         public void Release()
         {
+            bool shutdown;
             lock (EngineLock)
             {
                 InFlight--;
                 LastUsedTicks = Environment.TickCount64;
+                shutdown = Retired && InFlight == 0;
             }
+
+            if (shutdown)
+                ShutdownLater();
         }
+
+        // Off the callback thread and a moment later, so Cronet has finished with the request that just ended.
+        public void ShutdownLater() => _ = Task.Delay(1000).ContinueWith(_ => Shutdown(), TaskScheduler.Default);
 
         // Best effort: a failed shutdown must never fail a request.
         public void Shutdown()
@@ -121,7 +195,7 @@ public sealed class CronetHttpHandler : HttpMessageHandler
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"cronet.shutdown_failed {ex.Message}");
+                ServiceHelper.GetSafe<AppLogger>()?.LogEvent("cronet.shutdown_failed", ("host", host), ("error", ex.Message));
             }
         }
     }
@@ -162,11 +236,17 @@ public sealed class CronetHttpHandler : HttpMessageHandler
             var response = new HttpResponseMessage((HttpStatusCode)(info?.HttpStatusCode ?? 0)) { RequestMessage = request, Version = ToVersion(info?.NegotiatedProtocol) };
             var content = new StreamContent(new BodyStream(this));
             response.Content = content;
-            foreach (var entry in info?.AllHeadersAsList ?? [])
+            var entries = info?.AllHeadersAsList ?? [];
+            // Cronet already decoded the body: the encoded length and name no longer describe it.
+            var decoded = entries.Any(e => string.Equals(e.Key?.ToString(), "Content-Encoding", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(e.Value?.ToString()) && !string.Equals(e.Value!.ToString()!.Trim(), "identity", StringComparison.OrdinalIgnoreCase));
+            foreach (var entry in entries)
             {
                 var key = entry.Key?.ToString();
                 var value = entry.Value?.ToString();
                 if (key is null || value is null)
+                    continue;
+
+                if (decoded && (string.Equals(key, "Content-Encoding", StringComparison.OrdinalIgnoreCase) || string.Equals(key, "Content-Length", StringComparison.OrdinalIgnoreCase)))
                     continue;
 
                 if (!response.Headers.TryAddWithoutValidation(key, value))
@@ -187,6 +267,9 @@ public sealed class CronetHttpHandler : HttpMessageHandler
 
         public override void OnFailed(UrlRequest? urlRequest, UrlResponseInfo? info, CronetException? error)
         {
+            if (ResetReason(error) is { } reason && request.RequestUri is { } uri)
+                Reset(uri.Host, reason, slot);
+
             _failure = new HttpRequestException(error?.Message ?? "Cronet request failed.", error);
             _finished = true;
             // Before the headers arrived this is the request's failure; after, the body read's.

@@ -62,6 +62,7 @@
     <PlatformFreeSource Include="Services\KeyboardDismiss.cs" />
     <PlatformFreeSource Include="Services\Net\HttpByteRange.cs" />
     <PlatformFreeSource Include="Services\Net\INetworkStatus.cs" />
+    <PlatformFreeSource Include="Services\Net\IQuicSessionReset.cs" />
     <PlatformFreeSource Include="Services\Net\HappyEyeballsConnector.cs" />
     <PlatformFreeSource Include="Services\Net\LoopbackServer.cs" />
     <PlatformFreeSource Include="Services\Net\ResilientHttp.cs" />

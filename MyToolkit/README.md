@@ -197,13 +197,13 @@ The pure part is `ToolkitChecks` (platform-free, unit-tested); the default `Tool
 | Popups and toasts | `IPopupPresenter`, `PopupTheme`, `PopupPalette`, `AppToast`, bottom sheets (`ChooseAsync`, `ToggleAsync`, `PickActionAsync`, `RunActionAsync`) |
 | Controls | `IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `SettingsScaffold`, `DetailHeader`, `DetailTopBar`, `EmptyStateView`, `BarChartView`, `ProgressRing`, `PercentBar`, `SkeletonView`, `LazyView`, `FitRowLayout`, `FixedCellGridView`, `EdgeFade` |
 | Gestures | `DragArea` (every swipe and drag, see Swipes and drags), `DragRules` (its numbers, `DragGesture` and the velocity tracker), `PropertyChangeWait` |
-| Networking | `ResilientHttp.Create()` (an `HttpClient` with gzip, Happy Eyeballs connect, HTTP/3 or TCP by one setting with no fallback, one retry on a stale pooled connection), `ResilientHttpOptions`, `ResilientHttpHandler`, `INetworkStatus`. One client per concern (metadata, streaming, downloads). Pass `QuicTransport` where .NET has no QUIC (Android: a Cronet handler, kept in the app so the toolkit needs no Cronet package). |
+| Networking | `ResilientHttp.Create()` (an `HttpClient` with gzip, Happy Eyeballs connect, HTTP/3 or TCP by one setting with no fallback, one retry on a stale pooled connection), `ResilientHttpOptions`, `ResilientHttpHandler`, `INetworkStatus`. One client per concern (metadata, streaming, downloads). Pass `QuicTransport` where .NET has no QUIC (Android: the toolkit's `Platforms/Android/CronetHttpHandler`). |
 | Networking extras | `LoopbackServer` (a loopback HTTP server on a free port), `HttpByteRange` (token path, `Range` parsing, 206 headers, ranged copy) |
 | Device transfer | `BeamProtocol` (tag, link scheme, port, code length), `BeamSender`, `BeamReceiver`, `BeamLink`: a file between two devices on one network, unlocked by a code (AES-GCM, PBKDF2); an app only receives beams of its own tag |
 | QR | `QrImage.Png(text)`, `IQrScanner` / `NoQrScanner` (the scanner itself stays in the app: camera code needs platform packages) |
 | Updates | `UpdateService` (GitHub releases, resumable download, install), `GithubReleaseChecker`, `ResumableDownloader`, `AppUpdate` |
 | Bubbles and marks | `Bubble` (a `BubbleView` with a tail shown over any control: `Bubble.Toggle(anchor)`, template via `Bubble.Template`; `Bubble.Width`/`Bubble.Height` are optional and fit the content when unset), `MarkTrack` (marks on a slider-like track), `ShareToStarConverter` |
-| Disk cache | `DiskFileCache` (size-capped LRU file cache with retained entries and a writer for partial downloads) |
+| Disk cache | `DiskFileCache` (size-capped LRU file cache with retained entries and a writer for partial downloads). One writer per key; other readers can serve the partial (`OpenPartial`) and follow a live writer (`WriterOf`, then `DiskCacheWriter.WaitForMoreAsync` until `Ended`) instead of downloading again |
 | Text catalogs | `EnglishTextCatalog` (English message to resource key), `LogAreaFilter` (diagnostics area chips) |
 | Settings hub | `SettingsSection`, `SettingsHubViewModel`, `SettingsHubPage`, `SettingsSectionPage`, `SettingsSectionNavigator` |
 | Theme | `ToolkitColors`, `ToolkitStyles`, `ThemeColors`, `Motion`, `Breakpoints`, `AdaptiveGrid`, `Direction` |
@@ -400,16 +400,20 @@ var media = ResilientHttp.Create(options: new ResilientHttpOptions
 
 What every client does:
 - **gzip and healthy pooling.** Idle connections retire after 30 s and live at most 10 min, so a stale one is rarely reused and DNS is re-resolved now and then.
-- **Happy Eyeballs, never one slow address.** `HappyEyeballsConnector` starts IPv6 and IPv4 addresses alternating (IPv6 first), begins the next address after 250 ms while the earlier ones keep going, gives each attempt 4 s, and takes the first to connect. A dead address (a VPN IPv6 route, a CDN node that is down) costs a fraction of a second, not the OS connect timeout. A host that failed to resolve is not looked up again for a few seconds.
-- **One transport, no fallback.** `UseQuic` decides: on, an https GET without a body goes over HTTP/3 and waits at most `QuicTimeout` (8 s) for the response headers, then fails; off, everything goes over TCP. A failure is reported, never retried on the other transport. A platform with no HTTP/3 stack stays on TCP.
+- **Happy Eyeballs, never one slow address.** `HappyEyeballsConnector` starts IPv6 and IPv4 addresses alternating (IPv6 first), begins the next address after 250 ms while the earlier ones keep going, gives each attempt 4 s, and takes the first to connect. A dead address (a VPN IPv6 route, a CDN node that is down) costs a fraction of a second, not the OS connect timeout. A host that failed to resolve is not looked up again for a second; only 'host not found' is remembered.
+- **One transport, no fallback.** `UseQuic` decides: on, an https GET without a body goes over HTTP/3 and waits at most `QuicTimeout` (8 s) for the response headers, then fails; off, everything goes over TCP and waits at most `HeaderTimeout` (10 s, null or zero = off) for the response headers; the response body is never limited and a large request body is not timed. A failure is reported, never retried on the other transport. A platform with no HTTP/3 stack stays on TCP.
 - **Stale connection retry.** A pooled connection the server had closed is retried once on a fresh one, for requests that can be sent again (no body, bytes or JSON).
+- **`ResilientHttp.NoReplay`.** Set it as a request option to opt a request out of the stale-connection retry.
+- **`IQuicSessionReset`.** A `QuicTransport` that implements it is told to drop its HTTP/3 session when a request times out.
+- **Cronet resets.** `CronetHttpHandler` keeps one engine per host; after a dead-session error it retires that engine (a new one serves new requests, at most once per host per 5 s) and shuts the old one down when its last request ends, so dispose every response. It also resets all engines when the device changes network (needs `NetworkStatus` resolved).
+- **`SingleFlight<T>` cancellable overload.** `GetOrRunAsync(key, work, cancellationToken)` cancels the shared work once every waiter has cancelled; do not mix it with the plain overload on one key.
 
 | Option | Does |
 |---|---|
 | `UseQuic` | On: eligible requests use HTTP/3. Off: TCP. Read per request. |
 | `QuicTransport` | Carries HTTP/3 where .NET has no QUIC (Android). The app owns and may share it. On Android pass the toolkit's `CronetHttpHandler` (Chrome's network stack, embedded: no Play Services needed). |
 | `ShouldTryQuic` | Narrows which requests may use HTTP/3 when it is on (all https GETs by default). |
-| `Log`, `QuicTimeout` | Logging (default: `AppLogger` if the app has one) and the HTTP/3 header wait. |
+| `Log`, `QuicTimeout`, `HeaderTimeout` | Logging (default: `AppLogger` if the app has one), the HTTP/3 header wait and the TCP header wait. |
 
 All of it is platform-free and unit-tested without a network (fake handlers, injected clock). `INetworkStatus` (online, unmetered) lives beside it.
 

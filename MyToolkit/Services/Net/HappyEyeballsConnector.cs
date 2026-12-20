@@ -13,9 +13,9 @@ public static class HappyEyeballsConnector
     /// <summary>How long one address may take to connect.</summary>
     public static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(4);
 
-    // A host that did not resolve is not looked up again for a few seconds: offline runs would repeat the failing lookup (a first-chance exception each) for every request. Short, because a retry right after the network returns must not be refused.
+    // A host that did not resolve is not looked up again for a second: offline runs would repeat the failing lookup (a first-chance exception each) for every request. Only HostNotFound is cached: a transient failure (TryAgain, offline) must not make a quick retry fail.
     private static readonly ConcurrentDictionary<string, DateTime> Unresolvable = new();
-    private static readonly TimeSpan UnresolvableFor = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan UnresolvableFor = TimeSpan.FromSeconds(1);
 
     /// <summary>Forgets failed lookups, e.g. when the network came back.</summary>
     public static void ForgetUnresolvable() => Unresolvable.Clear();
@@ -46,7 +46,7 @@ public static class HappyEyeballsConnector
         {
             addresses = await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
         }
-        catch (SocketException)
+        catch (SocketException ex) when (ex.SocketErrorCode == SocketError.HostNotFound)
         {
             Unresolvable[host] = DateTime.UtcNow.Add(UnresolvableFor);
             throw;

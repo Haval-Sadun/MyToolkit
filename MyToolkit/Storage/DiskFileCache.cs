@@ -14,7 +14,8 @@ public class DiskFileCache
     private readonly string _retainSuffix;
     private readonly string _defaultExtension;
     private readonly Action<string>? _logWarning;
-    private readonly ConcurrentDictionary<string, byte> _activeWriters = new();
+    /// <summary>Null for a moment while a writer is being opened.</summary>
+    private readonly ConcurrentDictionary<string, DiskCacheWriter?> _activeWriters = new();
 
     /// <summary>Keys (in <see cref="SafeKey"/> form) of complete files, so <see cref="Contains"/> answers without disk access.</summary>
     private readonly ConcurrentDictionary<string, byte> _completeKeys = new();
@@ -98,6 +99,9 @@ public class DiskFileCache
 
     /// <summary>Whether a request is writing <paramref name="key"/> right now. From memory.</summary>
     public bool IsWriting(string key) => _activeWriters.ContainsKey(SafeKey(key));
+
+    /// <summary>The writer appending to <paramref name="key"/>'s partial right now, so another reader can follow it; null when none.</summary>
+    public DiskCacheWriter? WriterOf(string key) => _activeWriters.TryGetValue(SafeKey(key), out var writer) ? writer : null;
 
     /// <summary>Whether <paramref name="key"/> was retained and is cached: what lists and badges show. From memory, never touches disk.</summary>
     public bool IsRetained(string key) => _retainedKeys.ContainsKey(SafeKey(key));
@@ -352,13 +356,31 @@ public class DiskFileCache
         }
     }
 
+    /// <summary>Opens the partial file of a <paramref name="total"/>-byte <paramref name="key"/> for reading, also while a writer appends to it; null when there is none.</summary>
+    public FileStream? OpenPartial(string key, long total)
+    {
+        try
+        {
+            return new FileStream(PartPath(key, total), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 81920, useAsync: true);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Warn($"open partial of '{key}'", ex);
+            return null;
+        }
+    }
+
     /// <summary>Starts or resumes caching <paramref name="key"/> from byte <paramref name="start"/>. Null when it is
     /// already cached, another request is writing it, or <paramref name="start"/> is not where the partial file ends.</summary>
     /// <param name="extension">The cached file's extension (a container such as "webm"); null or empty uses the default.</param>
     public DiskCacheWriter? TryBeginWrite(string key, string? extension, long total, long start)
     {
         EnsureInitialized();
-        if (total <= 0 || FindComplete(key) is not null || !_activeWriters.TryAdd(SafeKey(key), 0))
+        if (total <= 0 || FindComplete(key) is not null || !_activeWriters.TryAdd(SafeKey(key), null))
             return null;
 
         try
@@ -376,8 +398,11 @@ public class DiskFileCache
             if (start == 0)
                 DeleteParts(key);
 
-            var stream = new FileStream(PartPath(key, total), start == 0 ? FileMode.Create : FileMode.Append, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-            return new DiskCacheWriter(this, key, extension, total, start, stream);
+            // Unbuffered: a follower reading the partial must see every byte counted in Written.
+            var stream = new FileStream(PartPath(key, total), start == 0 ? FileMode.Create : FileMode.Append, FileAccess.Write, FileShare.Read, 0, useAsync: true);
+            var writer = new DiskCacheWriter(this, key, extension, total, start, stream);
+            _activeWriters[SafeKey(key)] = writer;
+            return writer;
         }
         catch (Exception ex)
         {
@@ -625,8 +650,13 @@ public sealed class DiskCacheWriter : IDisposable
     private readonly string? _extension;
     private readonly long _total;
     private readonly FileStream _stream;
-    private bool _failed;
-    private bool _disposed;
+    private volatile bool _failed;
+    private volatile bool _disposed;
+    private int _disposing;
+    private long _written;
+
+    /// <summary>Completed (and replaced) on every append and at the end, so followers wait without polling.</summary>
+    private TaskCompletionSource _progress = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal DiskCacheWriter(DiskFileCache cache, string key, string? extension, long total, long written, FileStream stream)
     {
@@ -634,25 +664,53 @@ public sealed class DiskCacheWriter : IDisposable
         _key = key;
         _extension = extension;
         _total = total;
-        Written = written;
+        _written = written;
         _stream = stream;
     }
 
-    public long Written { get; private set; }
+    /// <summary>Bytes in the partial file so far; every one of them is readable through <see cref="DiskFileCache.OpenPartial"/>.</summary>
+    public long Written => Interlocked.Read(ref _written);
+
+    /// <summary>The length of the complete file.</summary>
+    public long Total => _total;
+
+    /// <summary>Disposed or failed: <see cref="Written"/> grows no more.</summary>
+    public bool Ended => _disposed || _failed;
 
     /// <summary>Set by <see cref="Dispose"/>: whether the complete file actually landed in the cache.</summary>
     public bool Committed { get; private set; }
 
+    /// <summary>Waits until more than <paramref name="written"/> bytes are written or the writer ended. False when <paramref name="timeout"/> passed first.</summary>
+    public async Task<bool> WaitForMoreAsync(long written, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        // Taken before the check, so an append in between is not missed.
+        var signal = Volatile.Read(ref _progress).Task;
+        if (Written > written || Ended)
+            return true;
+
+        try
+        {
+            await signal.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+    }
+
+    private void Signal() => Interlocked.Exchange(ref _progress, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+
     /// <summary>Never throws: a disk problem only stops caching, never the work feeding it.</summary>
     public async Task AppendAsync(ReadOnlyMemory<byte> bytes)
     {
-        if (_failed)
+        if (_failed || Volatile.Read(ref _disposing) != 0)
             return;
 
         try
         {
             await _stream.WriteAsync(bytes).ConfigureAwait(false);
-            Written += bytes.Length;
+            Interlocked.Add(ref _written, bytes.Length);
         }
         catch (Exception ex)
         {
@@ -660,14 +718,15 @@ public sealed class DiskCacheWriter : IDisposable
             _failed = true;
             _cache.Warn($"write '{_key}' at byte {Written}", ex);
         }
+
+        Signal();
     }
 
     public void Dispose()
     {
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposing, 1) != 0)
             return;
 
-        _disposed = true;
         try
         {
             _stream.Dispose();
@@ -679,5 +738,9 @@ public sealed class DiskCacheWriter : IDisposable
         }
 
         Committed = _cache.EndWrite(_key, _extension, _total, _failed ? -1 : Written);
+
+        // Ended only after the commit, so a follower that sees it finds the file where it now is.
+        _disposed = true;
+        Signal();
     }
 }
