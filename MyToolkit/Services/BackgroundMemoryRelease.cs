@@ -85,15 +85,29 @@ public sealed class BackgroundMemoryRelease(IEnumerable<IMemoryReleasable> relea
         _cts = null;
     }
 
+#if ANDROID
+    // Started app windows; UI thread only. A new window can start before the old one stops, so one flag is not enough.
+    private static int _started;
+#endif
+
     /// <summary>Hooks the platform events MAUI raises Window.Stopped/Resumed from (main window only) and the OS memory signals.</summary>
     internal static void Attach(ILifecycleBuilder events)
     {
 #if ANDROID
         // Same sources as MAUI's Window.Stopped and Window.Resumed; OnStop also fires for library activities, which have no window.
         events.AddAndroid(android => android
+            .OnStart(activity =>
+            {
+                if (activity is not MauiAppCompatActivity)
+                    return;
+
+                // A new window in a process that stayed alive gets no OnRestart: without this the timer empties the screen in use.
+                _started++;
+                Current()?.Cancel();
+            })
             .OnStop(activity =>
             {
-                if (activity is MauiAppCompatActivity)
+                if (activity is MauiAppCompatActivity && --_started <= 0)
                     Current()?.OnBackgrounded();
             })
             .OnRestart(activity =>

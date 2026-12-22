@@ -63,8 +63,10 @@ public sealed class AndroidMemoryMonitor : IDisposable
 
     // Every native view costs about five Java references and the runtime frees them only in a collection that stops the UI for about 140 ms per thousand; left alone the count hits Android's 51,200 limit and the app freezes for seconds. So collect early, in a quiet moment.
     // The threshold rides above what the last collection could not free (live views): at a steady 6k it must not fire every few seconds, each pass stalls playback starts and taps.
-    private const int CollectAbove = 9000;
-    private const int CollectAnyway = 20000;
+    // On screen it waits much longer: each pass froze the app for about 0.4 s. In the background nobody sees it.
+    private const int CollectInBackground = 9000;
+    private const int CollectWhenQuiet = 20000;
+    private const int CollectAnyway = 32000;
     private const int Headroom = 4000;
     private const long QuietMs = 1500;
 
@@ -79,8 +81,9 @@ public sealed class AndroidMemoryMonitor : IDisposable
                 var now = System.Environment.TickCount64;
                 var count = Java.Interop.JniEnvironment.Runtime.GlobalReferenceCount;
                 var quiet = now - ToolkitActivity.LastTouchTick >= QuietMs;
-                var threshold = Math.Max(CollectAbove, floor);
-                if (now - lastCollect < 10_000 || count < threshold || (!quiet && count < CollectAnyway))
+                var onScreen = ToolkitActivity.IsOnScreen;
+                var threshold = Math.Max(onScreen ? CollectWhenQuiet : CollectInBackground, floor);
+                if (now - lastCollect < 10_000 || count < threshold || (onScreen && !quiet && count < CollectAnyway))
                     continue;
 
                 lastCollect = now;

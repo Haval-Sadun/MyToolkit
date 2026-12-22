@@ -11,6 +11,9 @@ public static class TransientPageNavigation
     // UI-thread only: pushes and Shell.Navigated both run there.
     private static readonly HashSet<Page> Pushed = [];
 
+    // Longer than the pop animation: tearing the native views down while it runs can break the navigation.
+    private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(600);
+
     // A long artist-to-artist chain made every push and sheet slower until touches died; the oldest middle pages go first.
     private const int MaxDepth = 3;
 
@@ -128,8 +131,7 @@ public static class TransientPageNavigation
         if (Pushed.Count == 0)
             return;
 
-        var live = shell.Items.SelectMany(item => item.Items).SelectMany(section => section.Stack).ToHashSet();
-        foreach (var page in Pushed.Where(page => !live.Contains(page)).ToList())
+        foreach (var page in Pushed.Where(page => !IsOnAStack(shell, page)).ToList())
         {
             Pushed.Remove(page);
             Dispose(page);
@@ -142,6 +144,27 @@ public static class TransientPageNavigation
         if (Pushed.Remove(page))
             Dispose(page);
 
+        Disconnect(page);
+    }
+
+    // Shell leaves a popped page's native views connected, and they keep the page and its view-model in memory.
+    private static void DisconnectWhenSettled(Page page, int attempt = 0) => page.Dispatcher.DispatchDelayed(SettleTime, () =>
+    {
+        if (MainShell.Current is { } shell && IsOnAStack(shell, page))
+            return;
+
+        if (Navigator.IsBusy && attempt < 10)
+        {
+            DisconnectWhenSettled(page, attempt + 1);
+            return;
+        }
+
+        Disconnect(page);
+        ServiceHelper.GetSafe<AppLogger>()?.LogEvent("nav.page_released", ("page", page.GetType().Name));
+    });
+
+    private static void Disconnect(Page page)
+    {
         try
         {
             page.DisconnectHandlers();
@@ -152,9 +175,12 @@ public static class TransientPageNavigation
         }
     }
 
+    private static bool IsOnAStack(Shell shell, Page page) => shell.Items.SelectMany(item => item.Items).Any(section => section.Stack.Contains(page));
+
     private static void Dispose(Page page)
     {
         page.NavigatedFrom -= OnNavigatedFrom;
         (page.BindingContext as IDisposable)?.Dispose();
+        DisconnectWhenSettled(page);
     }
 }

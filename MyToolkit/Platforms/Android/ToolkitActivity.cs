@@ -54,6 +54,24 @@ public abstract class ToolkitActivity : MauiAppCompatActivity
     /// <summary>When the last finger went down (Environment.TickCount64).</summary>
     internal static long LastTouchTick;
 
+    /// <summary>Between OnStart and OnStop: the user sees the app.</summary>
+    internal static volatile bool IsOnScreen;
+
+    /// <summary>True when no finger has gone down for <paramref name="time"/>: a moment for work that holds the UI thread.</summary>
+    public static bool IsQuietFor(TimeSpan time) => System.Environment.TickCount64 - LastTouchTick >= time.TotalMilliseconds;
+
+    protected override void OnStart()
+    {
+        base.OnStart();
+        IsOnScreen = true;
+    }
+
+    protected override void OnStop()
+    {
+        IsOnScreen = false;
+        base.OnStop();
+    }
+
     private static long _touchLoggedAt;
     private static int _touchesSince;
 

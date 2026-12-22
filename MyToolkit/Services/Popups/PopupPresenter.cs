@@ -217,6 +217,54 @@ public sealed class PopupPresenter : IPopupPresenter
         }
     }
 
+    /// <summary>Lets go of a closed popup: UXDivers leaves it attached to the Window, whose event lists then keep every popup ever opened (25 of 25 in an Android heap dump). Android only: a Windows dump after five sheets held none.</summary>
+    private static void Release(PopupPage popup)
+    {
+#if ANDROID
+        // After the closing animation.
+        popup.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(600), () =>
+        {
+            DisconnectViews(popup);
+            try
+            {
+                popup.Parent?.RemoveLogicalChild(popup);
+                popup.Parent = null;
+            }
+            catch (Exception ex)
+            {
+                SilentFailure.Log(ex, "popup.detach_failed", ("kind", popup.GetType().Name));
+            }
+
+            ServiceHelper.GetSafe<AppLogger>()?.LogEvent("popup.released", ("kind", popup.GetType().Name));
+        });
+#endif
+    }
+
+#if ANDROID
+    private static void DisconnectViews(PopupPage popup)
+    {
+        // One by one: the popup's own native view is already disposed, and its error must not keep the content connected.
+        foreach (var view in popup.GetVisualTreeDescendants().OfType<View>().ToList())
+        {
+            if (HandlerProperties.GetDisconnectPolicy(view) == HandlerDisconnectPolicy.Manual)
+                continue;
+
+            try
+            {
+                view.Handler?.DisconnectHandler();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Android freed it first.
+            }
+            catch (Exception ex)
+            {
+                SilentFailure.Log(ex, "popup.disconnect_failed", ("view", view.GetType().Name));
+            }
+        }
+    }
+#endif
+
     /// <summary>
     /// Shows <paramref name="popup"/> and awaits its result. If the popup is dismissed without a
     /// button resolving the result (e.g. background tap), <paramref name="dismissed"/> is returned.
@@ -230,7 +278,18 @@ public sealed class PopupPresenter : IPopupPresenter
             tcs.TrySetResult(dismissed);
         }
 
+        // Its own handler: a button resolves the result before the popup is gone.
+        void OnGone(object? sender, PopupEventArgs e)
+        {
+            if (!ReferenceEquals(e.PopupPage, popup))
+                return;
+
+            Service.PopupPopped -= OnGone;
+            Release(popup);
+        }
+
         Service.PopupPopped += OnPopped;
+        Service.PopupPopped += OnGone;
         Open.Add(popup);
         OpenChanged?.Invoke();
         try
@@ -243,6 +302,12 @@ public sealed class PopupPresenter : IPopupPresenter
             await Service.PushAsync(popup);
             ServiceHelper.GetSafe<AppLogger>()?.LogEvent("popup.open", ("kind", popup.GetType().Name), ("theme_ms", themeMs), ("push_ms", timer.ElapsedMilliseconds - themeMs));
             return await tcs.Task;
+        }
+        catch
+        {
+            // Never shown: it will not be popped either.
+            Service.PopupPopped -= OnGone;
+            throw;
         }
         finally
         {
