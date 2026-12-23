@@ -40,6 +40,7 @@ jobs:
           user: ${{ secrets.NUGET_USER }}
 
       # --skip-duplicate: a push without a new <Version> publishes nothing and does not fail.
+      # The path is unquoted on purpose: bash fills it in, dotnet on Windows finds nothing with "/*".
       - name: Push to nuget.org
         shell: bash
-        run: dotnet nuget push "./nupkgs/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --skip-duplicate
+        run: dotnet nuget push ./nupkgs/*.nupkg --source https://api.nuget.org/v3/index.json --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --skip-duplicate
