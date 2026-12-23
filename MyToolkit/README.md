@@ -2,7 +2,7 @@
 
 An opinionated .NET MAUI base layer for new apps. You reference it, make one call (`builder.UseMyToolkit(...)`) and get navigation, popups, controls, error handling, logging, theme, localization, storage and crash diagnostics. It is **not** a menu of optional helpers: the app follows its conventions, and a startup check tells you in one message everything that is not set up correctly.
 
-Targets: `net11.0-android`, `net11.0-ios`, `net11.0-windows10.0.19041.0`, plus a platform-free `net11.0` (no MAUI; for a Core project and unit tests). Version 2.0.0. The living reference app is ZagrosTune (`../../ZagrosTune`).
+Targets: `net11.0-android`, `net11.0-ios`, `net11.0-windows10.0.19041.0`, plus a platform-free `net11.0` (no MAUI; for a Core project and unit tests). License: MIT; the bundled fonts are Apache 2.0 (`THIRD-PARTY-NOTICES.txt`).
 
 ## Contents
 
@@ -30,9 +30,8 @@ Reference MyToolkit and pin the same MAUI version it uses (a lower `Microsoft.Ma
 
 ```xml
 <ItemGroup>
-    <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
-    <!-- 2.0.0 is packed (tag v2.0.0) in the local feed C:\NuGet\test-packages, not on nuget.org yet. -->
-    <PackageReference Include="Haval.MyToolkit" Version="2.0.0" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
+    <PackageReference Include="Haval.MyToolkit" Version="2.1.4" />
     <!-- or, while developing against the source: -->
     <!-- <ProjectReference Include="..\..\Shared\MyToolkit\MyToolkit.csproj" /> -->
 </ItemGroup>
@@ -457,13 +456,13 @@ window.Closed += (_, _) => tray.Dispose();
 - UI copy goes through a provider interface or a `Strings` key, never a literal.
 - A file with no MAUI type goes into `PlatformFree.props` so Core and tests can use it.
 - New toolkit XAML namespaces need an `[assembly: XmlnsDefinition]` in `XmlnsDefinitions.cs`.
-- Publish to nuget.org only when asked (2.0.0 is packed locally, tag v2.0.0); test it by building the app with `-p:UseMyToolkitProjectReference=true` (ZagrosTune) or a project reference.
+- Publishing: `publish-package.yml` packs and sends the version in the csproj to nuget.org on a push to `main` (a version already there is skipped; one that is out can only be hidden). Push only when asked; test it by building the app with `-p:UseMyToolkitProjectReference=true` (ZagrosTune) or a project reference.
 
 ## Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
-| `NU1605 ... downgrade of Microsoft.Maui.Controls` | Pin `Microsoft.Maui.Controls` to 11.0.10 in the app |
+| `NU1605 ... downgrade of Microsoft.Maui.Controls` | Pin `Microsoft.Maui.Controls` to 11.0.20 in the app |
 | App exits right at start on Windows (0xC000027B) | A stage-2 startup check threw (a WinUI fail-fast, nothing is logged): run under a debugger and read the `MyToolkitConfigurationException` message, which lists every problem. Stage-1 failures surface at `Build()` |
 | `Colour token 'X': 'XLight' is missing` | Merge `<tk:ToolkitColors />` first in `App.xaml`, or define the pair yourself |
 | `Style 'BodyMedium' is missing` | Merge `<tk:ToolkitStyles />` after the colours |

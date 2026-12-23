@@ -1,4 +1,4 @@
-name: Pack and publish to GitHub Packages
+name: Pack and publish to nuget.org
 
 on:
   push:
@@ -6,13 +6,16 @@ on:
       - main
     paths:
       - "MyToolkit/**"
-  workflow_dispatch: # lets a workflow-only change (like this one) be re-run manually
+  workflow_dispatch: # also the way to try again after a failed publish
 
 jobs:
   pack-and-publish:
-    # MyToolkit.csproj targets Android, iOS, and Mac Catalyst — the iOS/Mac Catalyst workloads
-    # need a real Xcode toolchain to install at all, which only exists on a macOS runner.
-    runs-on: macos-latest
+    # Windows is the only system that builds every target (Android, iOS and Windows).
+    runs-on: windows-latest
+
+    permissions:
+      contents: read
+      id-token: write # Trusted Publishing: nuget.org checks this instead of a stored key
 
     steps:
       - name: Check out source
@@ -21,23 +24,22 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
-      # Windows isn't in this list on purpose — MyToolkit.csproj only adds that TFM when
-      # $([MSBuild]::IsOSPlatform('windows')) is true, so it's already excluded here.
       - name: Install MAUI workloads
-        run: dotnet workload install maui-android maui-ios maui-maccatalyst
+        run: dotnet workload install maui-android maui-ios maui-windows
 
       - name: Pack
         run: dotnet pack MyToolkit/MyToolkit.csproj -c Release -o ./nupkgs
 
-      # --skip-duplicate makes this a no-op (not a failure) when this exact <Version> was already
-      # published — so not every push has to bump the version to succeed.
-      - name: Push to GitHub Packages
-        env:
-          NUGET_TOKEN: ${{ secrets.PACKAGES_PUBLISH_TOKEN }}
-        run: |
-          dotnet nuget push "./nupkgs/*.nupkg" \
-            --source "https://nuget.pkg.github.com/Haval-Sadun/index.json" \
-            --api-key "$NUGET_TOKEN" \
-            --skip-duplicate
+      # The key lives one hour, so ask for it right before the push. NUGET_USER is the nuget.org profile name.
+      - name: Sign in to nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      # --skip-duplicate: a push without a new <Version> publishes nothing and does not fail.
+      - name: Push to nuget.org
+        shell: bash
+        run: dotnet nuget push "./nupkgs/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --skip-duplicate
