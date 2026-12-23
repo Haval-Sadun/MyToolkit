@@ -228,7 +228,7 @@ public abstract class BackupServiceBase(AppLogger logger)
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
             using var response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength > BackupLink.MaxBytes)
+            if (response.Content.Headers.ContentLength > BeamProtocol.MaxBytes)
                 throw new InvalidBackupException("The file is larger than a backup can be.", "Toolkit_Backup_LinkFailed");
 
             await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -240,7 +240,7 @@ public abstract class BackupServiceBase(AppLogger logger)
                 while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
                 {
                     total += read;
-                    if (total > BackupLink.MaxBytes)
+                    if (total > BeamProtocol.MaxBytes)
                         throw new InvalidBackupException("The file is larger than a backup can be.", "Toolkit_Backup_LinkFailed");
 
                     await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
@@ -319,7 +319,7 @@ public abstract class BackupServiceBase(AppLogger logger)
     public void DiscardPrepared() => SqliteBackup.DiscardPrepared(DatabasePath);
 
     /// <summary>First thing at launch, before the database is opened. Never throws: a failed swap leaves the current data as it was and stays queued.</summary>
-    public void ApplyCommittedRestore()
+    public virtual void ApplyCommittedRestore()
     {
         try
         {

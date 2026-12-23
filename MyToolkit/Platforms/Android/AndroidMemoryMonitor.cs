@@ -7,7 +7,12 @@ namespace MyToolkit.Platforms.Android;
 /// <summary>Logs the process's memory now and then, and when Android asks apps to trim — so a low-memory kill can be matched to what grew.</summary>
 public sealed class AndroidMemoryMonitor : IDisposable
 {
+    private const string Sample = "memory.sample";
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(3);
+
+    // Growth is written: after a kill, what was only in memory is gone.
+    private const long GrowthToWriteMb = 50;
+    private static long _writtenMb;
 
     private readonly CancellationTokenSource _cts = new();
 
@@ -42,15 +47,22 @@ public sealed class AndroidMemoryMonitor : IDisposable
 
             LogTopPeers(logger);
 
+            var low = false;
             if (Platform.AppContext.GetSystemService(Context.ActivityService) is global::Android.App.ActivityManager manager)
             {
                 var system = new global::Android.App.ActivityManager.MemoryInfo();
                 manager.GetMemoryInfo(system);
                 fields.Add(("device_free_mb", system.AvailMem / (1024 * 1024)));
-                fields.Add(("device_low", system.LowMemory));
+                low = system.LowMemory;
+                fields.Add(("device_low", low));
             }
 
-            logger.LogEvent(eventName, fields.ToArray());
+            var usedMb = info.TotalPss / 1024;
+            var unusual = eventName != Sample || usedMb >= _writtenMb + GrowthToWriteMb || low;
+            if (unusual)
+                _writtenMb = usedMb;
+
+            logger.LogRoutineEvent(unusual, eventName, fields.ToArray());
         }
         catch
         {
@@ -134,7 +146,7 @@ public sealed class AndroidMemoryMonitor : IDisposable
             using var governor = new PeriodicTimer(TimeSpan.FromSeconds(3));
             _ = GovernAsync(governor, logger, token);
             while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
-                Log(logger, "memory.sample");
+                Log(logger, Sample);
         }
         catch (OperationCanceledException)
         {

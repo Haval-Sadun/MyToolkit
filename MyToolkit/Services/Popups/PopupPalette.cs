@@ -28,16 +28,10 @@ namespace MyToolkit.Services.Popups;
 ///         Placeholder      = "Outline",
 ///         Accent           = "Seed",                  // bare key, no Light/Dark suffix — resolved as-is
 ///         AccentVariant    = "PrimaryLight",
-///         Font             = "OpenSansRegular",
-///         FontSemibold     = "OpenSansSemibold",
-///         IconFont         = "MaterialIcons",
-///         CloseIcon        = "",
-///         CheckIcon        = "",
 ///     });
 /// </code>
 ///
-/// For the <b>font/icon</b> properties there is no existing-resource lookup — pass the literal
-/// value directly (a registered font alias, or a glyph character).
+/// Fonts and icons are not the app's to choose: every popup uses the ones MyToolkit ships (<c>ToolkitFonts</c>).
 /// </remarks>
 public sealed class PopupPalette
 {
@@ -54,11 +48,4 @@ public sealed class PopupPalette
     public string? Accent { get; init; }
     public string? AccentVariant { get; init; }
     public string? Danger { get; init; }
-
-    // ── Fonts / icon glyphs — the literal value itself ───────────────────────────────────
-    public string? Font { get; init; }
-    public string? FontSemibold { get; init; }
-    public string? IconFont { get; init; }
-    public string? CloseIcon { get; init; }
-    public string? CheckIcon { get; init; }
 }

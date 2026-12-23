@@ -32,8 +32,14 @@ public sealed class MyToolkitOptions
     /// <summary>Overrides the version shown in logs (the platform value can be stale).</summary>
     public Func<string?>? Version { get; set; }
 
+    /// <summary>How much the logger keeps in memory and on disk; the defaults suit a phone app.</summary>
+    public AppLoggerOptions Logging { get; set; } = new();
+
     /// <summary>Log export settings; defaults to the app name with no extra tags or files.</summary>
     public LogExporterOptions? LogExport { get; set; }
+
+    /// <summary>The window width, in dip, from which every wide layout applies (<see cref="Theme.Breakpoints.Wide"/>); one view can still set its own <c>WideFrom</c>.</summary>
+    public double WideFrom { get; set; } = Theme.Breakpoints.DefaultWide;
 
     /// <summary>Removes the native inner underline or border of an Entry (the app frames its own).</summary>
     public bool FlatEntries { get; set; } = true;

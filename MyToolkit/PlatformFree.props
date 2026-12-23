@@ -30,6 +30,7 @@
     <PlatformFreeSource Include="Localization\EnglishTextCatalog.cs" />
     <PlatformFreeSource Include="Localization\LanguageCatalog.cs" />
     <PlatformFreeSource Include="Localization\Localizer.cs" />
+    <PlatformFreeSource Include="Logging\AppLoggerOptions.cs" />
     <PlatformFreeSource Include="Logging\BreadcrumbBuffer.cs" />
     <PlatformFreeSource Include="Logging\CrashReport.cs" />
     <PlatformFreeSource Include="Logging\CrashTrail.cs" />

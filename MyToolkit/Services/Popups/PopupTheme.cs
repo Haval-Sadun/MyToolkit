@@ -1,3 +1,4 @@
+using MyToolkit.Hosting;
 using MyToolkit.Threading;
 using UXDivers.Popups.Maui.Controls;
 
@@ -71,12 +72,8 @@ namespace MyToolkit.Services.Popups;
 ///   Accent             -> PrimaryColor              action button (brand colour — usually bare, not themed)
 ///   AccentVariant      -> PrimaryVariantColor        pressed/variant shade of the above
 ///   Danger             -> PopupDangerColor           destructive buttons/rows (falls back to a fixed red)
-///   Font               -> AppFontFamily             body text font (literal value, not aliased)
-///   FontSemibold       -> AppSemiBoldFamily          title / emphasis font (literal value)
-///   IconFont           -> IconsFontFamily            icon glyph font (literal value)
-///   CloseIcon          -> UXDPopupsCloseIconButton   close-button glyph (literal value)
-///   CheckIcon          -> UXDPopupsCheckCircleIconButton  confirm-button glyph (literal value)
 /// </code>
+/// <para>Fonts and icon glyphs are MyToolkit's own (<see cref="ToolkitFonts"/>) in every app; there is no role or override for them.</para>
 /// </remarks>
 public static class PopupTheme
 {
@@ -104,15 +101,14 @@ public static class PopupTheme
 
     private static readonly Color FallbackDanger = Color.FromArgb("#E5484D");
 
-    /// <summary>(role, literal UXDivers key, palette accessor) for the non-themed font/glyph keys
-    /// — the palette value here is used as-is, not resolved as an alias.</summary>
-    private static readonly (string Role, string UxDiversKey, Func<PopupPalette, string?> Value)[] StringRoles =
+    /// <summary>MyToolkit's own fonts and glyphs, written over whatever the app or UXDivers defines.</summary>
+    private static readonly (string UxDiversKey, string Value)[] FixedStrings =
     [
-        ("Font", "AppFontFamily", p => p.Font),
-        ("FontSemibold", "AppSemiBoldFamily", p => p.FontSemibold),
-        ("IconFont", "IconsFontFamily", p => p.IconFont),
-        ("CloseIcon", "UXDPopupsCloseIconButton", p => p.CloseIcon),
-        ("CheckIcon", "UXDPopupsCheckCircleIconButton", p => p.CheckIcon),
+        ("AppFontFamily", ToolkitFonts.Regular),
+        ("AppSemiBoldFamily", ToolkitFonts.Semibold),
+        ("IconsFontFamily", ToolkitFonts.Icons),
+        ("UXDPopupsCloseIconButton", "\ue5cd"), // close
+        ("UXDPopupsCheckCircleIconButton", "\ue86c"), // check_circle
     ];
 
     /// <summary>
@@ -159,14 +155,8 @@ public static class PopupTheme
         if (!app.Resources.TryGetValue(PopupKit.DangerKey, out _))
             SetIfChanged(app, PopupKit.DangerKey, FallbackDanger);
 
-        foreach (var (role, uxDiversKey, value) in StringRoles)
-        {
-            // Escape hatch first, then the literal palette value itself.
-            if (app.Resources.TryGetValue($"{OverridePrefix}{role}", out var over) && over is string overrideValue)
-                SetIfChanged(app, uxDiversKey, overrideValue);
-            else if (value(palette) is { } literal)
-                SetIfChanged(app, uxDiversKey, literal);
-        }
+        foreach (var (uxDiversKey, value) in FixedStrings)
+            SetIfChanged(app, uxDiversKey, value);
     }
 
     // Every write re-evaluates every DynamicResource in every live page, even with the same value: Refresh runs on each popup open, so a no-op write must not happen.

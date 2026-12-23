@@ -7,7 +7,12 @@ namespace MyToolkit.Platforms.Windows;
 /// <summary>Logs the process's memory now and then, so growth can be told apart as managed heap or native (images, media, Win2D).</summary>
 public sealed class WindowsMemoryMonitor : IDisposable
 {
+    private const string Sample = "memory.sample";
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(2);
+
+    // Growth is written: after a kill, what was only in memory is gone.
+    private const long GrowthToWriteMb = 50;
+    private static long _writtenMb;
 
     private readonly CancellationTokenSource _cts = new();
 
@@ -37,7 +42,12 @@ public sealed class WindowsMemoryMonitor : IDisposable
                 ("handles", process.HandleCount),
             };
 
-            logger.LogEvent(eventName, fields.ToArray());
+            var usedMb = process.WorkingSet64 / (1024 * 1024);
+            var unusual = eventName != Sample || usedMb >= _writtenMb + GrowthToWriteMb;
+            if (unusual)
+                _writtenMb = usedMb;
+
+            logger.LogRoutineEvent(unusual, eventName, fields.ToArray());
         }
         catch
         {
@@ -49,10 +59,10 @@ public sealed class WindowsMemoryMonitor : IDisposable
     {
         try
         {
-            Log(logger, "memory.sample");
+            Log(logger, Sample);
             using var timer = new PeriodicTimer(Interval);
             while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
-                Log(logger, "memory.sample");
+                Log(logger, Sample);
         }
         catch (OperationCanceledException)
         {

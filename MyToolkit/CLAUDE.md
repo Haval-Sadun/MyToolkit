@@ -52,7 +52,7 @@ dotnet test ..\..\ZagrosTune\tests\ZagrosTune.Tests\ZagrosTune.Tests.csproj -p:U
 | `Controls/` | Reusable controls (`IconButton`, `PillButton`, `FilterChip`, `SegmentedControl`, `SettingsRow`, `EdgeFade`, `DetailHeader` + `DetailTopBar`, `SkeletonBlock`, `BarChartView`, `EmptyStateView`, `MasterDetailView`, …) themed through `ThemeColors`: the app supplies `{Token}Light`/`{Token}Dark` colour resources (Material 3 roles) and the controls follow them |
 | `Controls/Sheets/` | Bottom sheets: choice, toggle, options, chip; `SheetPresenterExtensions` (`ChooseAsync`, `ToggleAsync`, `PickActionAsync`, `RunActionAsync`) |
 | `Gestures/` | `DragArea`: the one control for every swipe and drag (skip, dismiss, reveal, vertical hand-over); it owns the only pan on its `Source`, so never add a `PanGestureRecognizer` of your own. `DragRules` (platform-free: the numbers, `DragGesture`, `PanVelocityTracker`), `PropertyChangeWait`; split into `DragArea.Skip/Dismiss/Reveal.cs` (one class, `partial`) |
-| `Theme/` | `ToolkitColors` / `ToolkitStyles` (default Material 3 tokens and the required styles, merged in App.xaml), `ThemeColors`, `Motion` (honours Android's "Remove animations"), `Breakpoints` (`Wide` = 900 dip, width not orientation), `Direction`, `UiThread` |
+| `Theme/` | `ToolkitColors` / `ToolkitStyles` (default Material 3 tokens and the required styles, merged in App.xaml), `ThemeColors`, `Motion` (honours Android's "Remove animations"), `Breakpoints` (`Wide` = 900 dip, set by `options.WideFrom`, width not orientation), `Direction`, `UiThread` |
 | `Localization/` | `Localizer`, `{loc:Localize}`, `LanguageCatalog`, `LanguageSettings` |
 | `Logging/` | `LogExporter`, `ErrorLogParser`, log writer internals, crash reporting: `CrashTrail` (breadcrumb file, opened by `UseMyToolkit` unless `options.CrashTrail = false`), `CrashReport`, `MiniDumpReader` |
 | `Diagnostics/`, `Platforms/*/` | `AppIdentity` (app name, `{APPNAME}_*` environment variables), `Experiments` (`{APPNAME}_EXPERIMENT` switches, Windows); `AppExitReporter` (why the previous process died: Android exit reasons, Windows crash event + dump + crash report) and `AndroidMemoryMonitor`/`WindowsMemoryMonitor`, called by the app |
@@ -78,7 +78,7 @@ Any exception → `ErrorHandler.HandleAsync()`: logged in full (errors.log), the
 
 - **`Navigator`** — always use this, never call `Shell.Current.GoToAsync()` directly. Re-entrancy-guarded, UI-thread-safe, never throws (failures go to `AppLogger`).
 - **`IPopupPresenter`** — single entry point for every dialog type (toast, alert, confirm, form, option sheet). No manual UXDivers wiring.
-- **`AppLogger`** — size-rotated app log plus a persistent `errors.log`; thread-safe; never throws.
+- **`AppLogger`** — size-rotated app log plus a persistent `errors.log`; sizes, memory lines and limits per app via `options.Logging` (`AppLoggerOptions`); routine lines go through `LogDetailEvent` (memory only); thread-safe; never throws.
 - **`ServiceHelper.Get<T>()` / `GetSafe<T>()`** — last-resort locator when constructor DI is unavailable.
 
 ### What belongs here vs. in apps

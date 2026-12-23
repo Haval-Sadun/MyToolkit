@@ -25,21 +25,28 @@ public static class LogEntryFormatter
         sb.AppendLine(ex.ToString());
         if (suppressedBefore > 0)
             sb.AppendLine($"suppressed_identical_before: {suppressedBefore}");
-        sb.AppendLine($"recent log (last {breadcrumbs.Count} lines, oldest first):");
-        foreach (var line in breadcrumbs)
-            sb.AppendLine($"  {line}");
+        AppendRecent(sb, breadcrumbs);
         sb.AppendLine(EndMarker);
         return sb.ToString();
     }
 
-    /// <summary>Short block for a high-value WARN line.</summary>
-    public static string FormatWarnBlock(DateTimeOffset time, string sessionId, string appVersion, string line)
+    /// <summary>Block for a high-value WARN line, with the recent lines when given.</summary>
+    public static string FormatWarnBlock(DateTimeOffset time, string sessionId, string appVersion, string line, IReadOnlyList<string>? breadcrumbs = null)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"=== WARN {Stamp(time)} session={sessionId} app={appVersion} ===");
         sb.AppendLine(line);
+        if (breadcrumbs is not null)
+            AppendRecent(sb, breadcrumbs);
         sb.AppendLine(EndMarker);
         return sb.ToString();
+    }
+
+    private static void AppendRecent(StringBuilder sb, IReadOnlyList<string> breadcrumbs)
+    {
+        sb.AppendLine($"recent log (last {breadcrumbs.Count} lines, oldest first):");
+        foreach (var line in breadcrumbs)
+            sb.AppendLine($"  {line}");
     }
 
     private static string Stamp(DateTimeOffset time) => time.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);

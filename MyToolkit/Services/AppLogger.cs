@@ -6,14 +6,12 @@ using MyToolkit.Services.Errors;
 namespace MyToolkit.Services;
 
 /// <summary>
-/// Rolling file logger: <c>{AppDataDirectory}/logs/app.log</c> (1 MB x 3, INFO/WARN/ERROR) plus a persistent
+/// Rolling file logger: <c>{AppDataDirectory}/logs/app.log</c> (INFO/WARN/ERROR; sizes in <see cref="AppLoggerOptions"/>) plus a persistent
 /// <c>errors.log</c> with full error blocks. Writes happen on a background consumer; never throws.
 /// </summary>
 public partial class AppLogger : IDisposable
 {
-    private const int BreadcrumbCapacity = 100;
-    private const int ErrorBreadcrumbCount = 50;
-
+    private readonly AppLoggerOptions _options;
     private readonly string _logDir;
     private readonly string _appVersion;
     private readonly SizeRotatingFile? _rolling;
@@ -25,26 +23,28 @@ public partial class AppLogger : IDisposable
     /// <summary>For a subclass that handles every entry itself (a test double): no files are made. The platform builds have a public parameterless constructor instead (<c>AppLogger.Maui.cs</c>).</summary>
     protected AppLogger()
     {
+        _options = new AppLoggerOptions();
         _logDir = string.Empty;
         _appVersion = string.Empty;
         SessionId = string.Empty;
     }
 #endif
 
-    /// <summary>Logs under <paramref name="logDirectory"/>; <paramref name="os"/> and <paramref name="device"/> go into the session header.</summary>
-    public AppLogger(string logDirectory, string os, string device)
+    /// <summary>Logs under <paramref name="logDirectory"/>; <paramref name="os"/> and <paramref name="device"/> go into the session header, <paramref name="options"/> sets sizes and limits (null: the defaults).</summary>
+    public AppLogger(string logDirectory, string os, string device, AppLoggerOptions? options = null)
     {
+        _options = options ?? new AppLoggerOptions();
         _logDir = logDirectory;
         SessionId = LogSession.NewId();
         _appVersion = AppVersionSource.Current;
         Func<DateTimeOffset> now = () => DateTimeOffset.Now;
 
-        _rolling = new SizeRotatingFile(_logDir, "app", 1024 * 1024, 3);
-        _errors = new ErrorLogFile(Path.Combine(_logDir, "errors.log"), 512 * 1024, TimeSpan.FromDays(30), now);
-        _guard = new ErrorRepeatGuard(TimeSpan.FromMinutes(1), now);
-        _writer = new LogWriter(_rolling, _errors, new BreadcrumbBuffer(BreadcrumbCapacity), SessionId, _appVersion, now);
+        _rolling = new SizeRotatingFile(_logDir, "app", _options.FileBytes, _options.FileCount);
+        _errors = new ErrorLogFile(Path.Combine(_logDir, "errors.log"), _options.ErrorFileBytes, _options.ErrorMaxAge, now);
+        _guard = new ErrorRepeatGuard(_options.RepeatWindow, now);
+        _writer = new LogWriter(_rolling, _errors, new BreadcrumbBuffer(_options.MemoryLines), SessionId, _appVersion, now);
 
-        _writer.PersistentWarnPrefixes = ["db.", "catalogue.parse.suspect", "app.exit"];
+        _writer.PersistentWarnPrefixes = _options.PersistentWarnPrefixes;
         DeleteLegacyFiles();
         _writer.WriteHeader(LogEntryFormatter.FormatSessionHeader(now(), SessionId, _appVersion, os, device));
     }
@@ -87,6 +87,31 @@ public partial class AppLogger : IDisposable
     /// <summary>Logs a warning message (level <c>WARN</c>).</summary>
     public virtual void LogWarning(string message) => Log("WARN", message);
 
+    /// <summary>Routine detail (level <c>DETAIL</c>): kept in memory only, and written with the next error or <see cref="LogWarningWithRecent"/>.</summary>
+    public virtual void LogDetail(string message) => Log("DETAIL", message);
+
+    /// <summary>For a problem the user noticed: the warning line, plus a block with the recent lines in errors.log (one per event name per <see cref="AppLoggerOptions.RepeatWindow"/>).</summary>
+    public virtual void LogWarningWithRecent(string message)
+    {
+        Log("WARN", message);
+        try
+        {
+            if (_writer is null || !_guard!.Check($"WARN|{EventName(message)}").Write)
+                return;
+
+            _writer.WriteBlock(LogEntryFormatter.FormatWarnBlock(DateTimeOffset.Now, SessionId, _appVersion, message, RecentForBlock()));
+        }
+        catch
+        {
+            // Logging must never throw.
+        }
+    }
+
+    /// <summary>The lines still in memory (DETAIL included), oldest first.</summary>
+    public IReadOnlyList<string> RecentLines => _writer?.Breadcrumbs.Snapshot() ?? [];
+
+    private IReadOnlyList<string> RecentForBlock() => [.. RecentLines.TakeLast(_options.LinesPerProblem)];
+
     /// <summary>Logs an exception: a full block (stack, inner exceptions, recent lines) to errors.log, deduplicated per minute.</summary>
     public virtual void LogException(Exception ex, string context)
     {
@@ -102,11 +127,8 @@ public partial class AppLogger : IDisposable
                 return;
             }
 
-            var crumbs = _writer!.Breadcrumbs.Snapshot();
-            if (crumbs.Count > ErrorBreadcrumbCount)
-                crumbs = crumbs.Skip(crumbs.Count - ErrorBreadcrumbCount).ToList();
-            var block = LogEntryFormatter.FormatErrorBlock(DateTimeOffset.Now, SessionId, _appVersion, context, ex, crumbs, decision.SuppressedBefore);
-            _writer.WriteError(block, summary);
+            var block = LogEntryFormatter.FormatErrorBlock(DateTimeOffset.Now, SessionId, _appVersion, context, ex, RecentForBlock(), decision.SuppressedBefore);
+            _writer!.WriteError(block, summary);
         }
         catch
         {

@@ -3,9 +3,6 @@ namespace MyToolkit.Backup;
 /// <summary>A web link to a backup file kept somewhere else (a cloud folder, a server): what is accepted, and the rewrite that turns a "share" page into the file itself. Platform-free.</summary>
 public static class BackupLink
 {
-    /// <summary>The largest file taken from a link: a backup is a database and a few settings.</summary>
-    public const long MaxBytes = 256L * 1024 * 1024;
-
     /// <summary>False for anything that is not an https address; the address to fetch otherwise. Plain http is refused: a backup holds the listening history.</summary>
     public static bool TryNormalize(string? text, out Uri address)
     {

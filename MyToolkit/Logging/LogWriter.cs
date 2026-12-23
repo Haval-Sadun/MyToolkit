@@ -37,7 +37,7 @@ public sealed class LogWriter : IDisposable
             Start();
     }
 
-    /// <summary>Recent INFO/WARN lines, fed by <see cref="WriteLine"/>.</summary>
+    /// <summary>Recent DETAIL/INFO/WARN lines, fed by <see cref="WriteLine"/>.</summary>
     public BreadcrumbBuffer Breadcrumbs { get; }
 
     /// <summary>WARN messages starting with one of these are also persisted to the error file.</summary>
@@ -53,13 +53,19 @@ public sealed class LogWriter : IDisposable
             _consumer ??= Task.Run(ConsumeAsync);
     }
 
-    /// <summary>Formats and queues a line; returns it so callers can mirror it. INFO/WARN also feed the breadcrumbs.</summary>
+    /// <summary>Formats and queues a line; returns it so callers can mirror it. INFO/WARN also feed the breadcrumbs; DETAIL feeds only them and is never written.</summary>
     public string WriteLine(string level, string message)
     {
         var time = _now();
         var line = LogEntryFormatter.FormatLine(time, level, message);
         try
         {
+            if (level == "DETAIL")
+            {
+                Breadcrumbs.Add(line);
+                return line;
+            }
+
             string? block = null;
             if (level == "WARN")
             {
@@ -92,6 +98,9 @@ public sealed class LogWriter : IDisposable
             // Logging must never throw.
         }
     }
+
+    /// <summary>Queues a block for the error file only.</summary>
+    public void WriteBlock(string block) => Enqueue(new Item(null, block));
 
     /// <summary>Queues a pre-formatted header (session start) for both files.</summary>
     public void WriteHeader(string header) => Enqueue(new Item(header, header));

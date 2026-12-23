@@ -7,14 +7,12 @@ namespace MyToolkit.Logging;
 /// <param name="AppName">Shown in the export header and file name.</param>
 /// <param name="EventTags">A rolling-log line containing any of these is an event for <see cref="LogExporter.ReadRecentEventLines"/>.</param>
 /// <param name="ExtraFilePatterns">File-name patterns in the log folder (e.g. "search-empty-*.json") appended whole to the export.</param>
-public sealed record LogExporterOptions(string AppName, IReadOnlyList<string> EventTags, IReadOnlyList<string>? ExtraFilePatterns = null);
+/// <param name="MaxRollingBytes">The rolling logs' share of the export: the newest bytes win. Raise it along with <see cref="AppLoggerOptions.FileBytes"/>.</param>
+public sealed record LogExporterOptions(string AppName, IReadOnlyList<string> EventTags, IReadOnlyList<string>? ExtraFilePatterns = null, long MaxRollingBytes = 2 * 1024 * 1024);
 
 /// <summary>Packs errors.log and the rolling logs into one shareable .txt and reads recent log lines, for a diagnostics screen.</summary>
 public sealed class LogExporter(AppLogger logger, LogExporterOptions options)
 {
-    /// <summary>Rolling-log share of the export: the newest bytes win.</summary>
-    private const long RollingExportBytes = 2 * 1024 * 1024;
-
     /// <summary>Only the end of each log is scanned for the Diagnostics lists.</summary>
     private const long TailBytes = 512 * 1024;
 
@@ -119,6 +117,11 @@ public sealed class LogExporter(AppLogger logger, LogExporterOptions options)
                 AppendWhole(writer, "errors.log", errorsPath);
 
             AppendRollingTails(writer, rolling);
+            writer.WriteLine();
+            writer.WriteLine("===== recent detail (memory) =====");
+            foreach (var line in logger.RecentLines)
+                writer.WriteLine(line);
+
             foreach (var search in searches)
                 AppendWhole(writer, Path.GetFileName(search), search);
 
@@ -139,9 +142,9 @@ public sealed class LogExporter(AppLogger logger, LogExporterOptions options)
     }
 
     // Newest files fill the budget first; written back oldest to newest.
-    private static void AppendRollingTails(StreamWriter writer, List<string> oldestFirst)
+    private void AppendRollingTails(StreamWriter writer, List<string> oldestFirst)
     {
-        var remaining = RollingExportBytes;
+        var remaining = options.MaxRollingBytes;
         var picked = new List<(string Path, long Take)>();
         for (var i = oldestFirst.Count - 1; i >= 0 && remaining > 0; i--)
         {

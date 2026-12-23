@@ -136,7 +136,7 @@ The first run validates the setup. A complete app starts; an incomplete one stop
 One call, in this order:
 
 - Checks the options (the first problems are thrown before anything is registered).
-- Registers the UXDivers popup host, the embedded fonts (OpenSans Regular and Semibold as `OpenSansRegular` / `OpenSansSemibold`, Material Icons as `MaterialIcons`; constants in `ToolkitFonts`) and initializes `Localizer` with `Strings` (and `StringsVariant`).
+- Registers the UXDivers popup host, the embedded fonts (OpenSans Regular and Semibold as `OpenSansRegular` / `OpenSansSemibold`, Material Icons as `MaterialIcons`; constants in `ToolkitFonts`; popups and controls always use them, an app cannot swap them) and initializes `Localizer` with `Strings` (and `StringsVariant`).
 - Registers, with `TryAdd` and the error pipeline first: `AppLogger`, `IErrorTextProvider`, `IErrorPageTheme`, `IErrorToastPresenter`, `ErrorHandler`, `IPopupPresenter`, `INetworkStatus`, `LogExporter`, `BackgroundMemoryRelease`, `InlinePanes`, `SettingsSectionNavigator` (Windows also `MainWindowSwitcher`).
 - Scans `ServiceAssemblies` for classes marked `[Singleton]` / `[Transient]` (optionally `(typeof(IService))`) and registers them. Never write registration lines for plain classes.
 - Installs the crash net (unhandled exceptions logged and flushed; the breadcrumb trail), the flat Entry look, the Android tab re-tap handler, and the lifecycle hooks (startup stage 2, background memory release).
@@ -151,7 +151,8 @@ One call, in this order:
 | `Popups` | required | `PopupPalette`: which of the app's colour resources play each popup role (names resolve bare or as a `{Name}Light` / `{Name}Dark` pair) |
 | `ServiceAssemblies` | required (one) | Assemblies scanned for `[Singleton]` / `[Transient]` |
 | `Version` | platform value | Version shown in logs (the platform value can be stale on Windows) |
-| `LogExport` | app name only | `LogExporterOptions`: extra event tags and files for the log export |
+| `LogExport` | app name only | `LogExporterOptions`: extra event tags and files for the log export, and `MaxRollingBytes` (2 MB of rolling logs) |
+| `WideFrom` | `900` | Window width (dip) from which wide layouts apply, app-wide (`Breakpoints.Wide`); one view can still set its own `WideFrom` |
 | `FlatEntries` | `true` | Removes the native Entry underline/border |
 | `PopToRootOnTabReselect` | `true` | Android: tapping the tab already showing pops it to its root |
 | `HookUnhandledExceptions` | `true` | Logs and flushes unhandled exceptions |
@@ -180,10 +181,10 @@ The pure part is `ToolkitChecks` (platform-free, unit-tested); the default `Tool
 - **Navigation:** `Navigator` for Shell navigation (never `Shell.Current.GoToAsync`); `TransientPageNavigation` for transient drill-down pages (call `TransientPageNavigation.ReleasePopped` from `Shell.OnNavigated`); `MainShell.Current` instead of `Shell.Current` where a second window can exist.
 - **Dialogs:** `IPopupPresenter` for every dialog, toast, sheet and form; no manual UXDivers wiring.
 - **Errors:** throw `AppException` for a failure with a user-facing message; anything else reaches `ErrorHandler` (logged in full, toast with Details, report page).
-- **Logging:** `AppLogger` (size-rotated `app.log`, persistent `errors.log`); `LogEvent("area.name", ("key", value))` for structured lines; `SilentFailure.Log` for best-effort work; never log full URLs, cookies or tokens.
+- **Logging:** `AppLogger` (size-rotated `app.log`, persistent `errors.log`), tuned per app with `options.Logging = new AppLoggerOptions { MemoryLines = 500, FileCount = 3 }`; `LogDetailEvent` for routine lines kept in memory until a problem saves them; `LogEvent("area.name", ("key", value))` for structured lines; `SilentFailure.Log` for best-effort work; never log full URLs, cookies or tokens.
 - **Registration:** `[Singleton]` / `[Transient]` on the class; `ServiceAssemblies` finds it.
 - **Colours:** controls read `ThemeColors.Set(target, property, "Token")` which binds `{Token}Light` / `{Token}Dark`; the app supplies the tokens (or uses `ToolkitColors`).
-- **Wide layouts:** `Breakpoints.Wide` (900 dip, by width, not orientation); `AdaptiveMasterDetailView` + `InlinePanes` for master-detail; anything that should hide while a detail pane is inline sets `InlinePanes.HideWhenInlined`.
+- **Wide layouts:** `Breakpoints.Wide` (900 dip unless `options.WideFrom` says otherwise, by width, not orientation); `AdaptiveMasterDetailView` + `InlinePanes` for master-detail; anything that should hide while a detail pane is inline sets `InlinePanes.HideWhenInlined`.
 - **Settings screens:** a `SettingsSection` subclass per screen, hub and navigator from the toolkit.
 - **Memory:** every event subscription needs its unsubscription; types that can release memory when the app is backgrounded implement `IMemoryReleasable` and register as such.
 - **UI is XAML** with `x:DataType`; code-behind only for view plumbing.
@@ -220,7 +221,7 @@ The platform-free subset (the files listed in `PlatformFree.props`) compiles for
 
 One opt-in feature: back up the app's SQLite database and settings to a zip, restore it (add to the data or replace it), send it over Wi-Fi, share it, or import it from a link or another app.
 
-1. Inherit `BackupService` and override what only the app knows: `DatabasePath`, `BeamProtocol` (tag and link scheme; keep them once shipped), `PreferenceKeys`, `CurrentSchemaVersion`, `OpenConnection`, `Upgrade`, `IsBusy`, `ClearPools`. Override `CanMerge` and `MergeAsync` to offer "add to my data" (it returns rows for the report); without them only Replace is offered.
+1. Inherit `BackupService` and override what only the app knows: `DatabasePath`, `BeamProtocol` (tag and link scheme; keep them once shipped; its `MaxBytes`, 256 MB, is the largest backup taken over Wi-Fi or from a link), `PreferenceKeys`, `CurrentSchemaVersion`, `OpenConnection`, `Upgrade`, `IsBusy`, `ClearPools`. Override `CanMerge` and `MergeAsync` to offer "add to my data" (it returns rows for the report); without them only Replace is offered.
 2. `o.UseBackup<MyBackup>()` in `UseMyToolkit` registers the service, the flow and the settings section. Add the `Toolkit_Backup_*` strings (`BackupKeys.Required`) to the app resources: a missing one fails at startup with the list.
 3. At launch, before the database opens: `services.GetRequiredService<BackupService>().ApplyCommittedRestore()`.
 4. Android: put `[IntentFilter]`s for zip files and the beam scheme on `MainActivity` (the manifest comes from the app's own class) and call `IncomingBackupReader.Handle(this, intent, scheme)` in `OnCreate` (fresh start only) and `OnNewIntent`.

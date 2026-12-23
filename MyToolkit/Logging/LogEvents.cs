@@ -36,18 +36,33 @@ public static partial class LogEvents
         logger.LogWarning($"{context}: network unavailable ({Describe(exception)})");
     }
 
-    /// <summary>One greppable line: <c>name key=value key="value with spaces"</c>. Fields keep their order; null prints as <c>-</c>.</summary>
+    /// <summary>One greppable line: <c>name key=value key="value with spaces"</c>. Fields keep their order; null prints as <c>-</c>. A <c>key</c> that is a file path is masked by <see cref="SafeSource"/>.</summary>
     public static string Format(string name, params (string Key, object? Value)[] fields)
     {
         var line = new StringBuilder(name);
         foreach (var (key, value) in fields)
-            line.Append(' ').Append(key).Append('=').Append(FormatValue(value));
+            line.Append(' ').Append(key).Append('=').Append(FormatValue(key == "key" && value is string id ? SafeSource(id) : value));
 
         return line.ToString();
     }
 
     /// <summary>Logs a named event at INFO. Events about one play carry the engine's <c>attempt</c> id, so a whole attempt can be followed with one search.</summary>
     public static void LogEvent(this AppLogger logger, string name, params (string Key, object? Value)[] fields) => logger.LogInfo(Format(name, fields));
+
+    /// <summary>Logs a routine event at DETAIL: in memory only, written with the next problem.</summary>
+    public static void LogDetailEvent(this AppLogger logger, string name, params (string Key, object? Value)[] fields) => logger.LogDetail(Format(name, fields));
+
+    /// <summary>An event that is routine unless <paramref name="unusual"/> (slow, failed): INFO then, DETAIL otherwise.</summary>
+    public static void LogRoutineEvent(this AppLogger logger, bool unusual, string name, params (string Key, object? Value)[] fields)
+    {
+        if (unusual)
+            logger.LogEvent(name, fields);
+        else
+            logger.LogDetailEvent(name, fields);
+    }
+
+    /// <summary>A warning about something the user noticed: also saves the recent lines to errors.log.</summary>
+    public static void LogWarningEventWithRecent(this AppLogger logger, string name, params (string Key, object? Value)[] fields) => logger.LogWarningWithRecent(Format(name, fields));
 
     public static void LogWarningEvent(this AppLogger logger, string name, params (string Key, object? Value)[] fields) => logger.LogWarning(Format(name, fields));
 
@@ -69,8 +84,18 @@ public static partial class LogEvents
     [GeneratedRegex(@"https?://([^/\s""'?]+)[^\s""']*")]
     private static partial Regex UrlPattern();
 
-    /// <summary>What is safe to log for a stream source: a URL shrinks to <c>host:port</c> (signed URLs carry tokens and IPs), a file path stays as is.</summary>
-    public static string SafeSource(string source) => Uri.TryCreate(source, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? $"{uri.Host}:{uri.Port}" : source;
+    /// <summary>What is safe to log for a stream source: a URL shrinks to <c>host:port</c> (signed URLs carry tokens and IPs), a file path to <c>file-{id}.ext</c> (names tell what the user listens to; the id is stable within one run). Anything else, such as a song id or a content:// address, stays.</summary>
+    public static string SafeSource(string? source)
+    {
+        if (string.IsNullOrEmpty(source))
+            return "-";
+
+        // Before the Uri check: a file path is an absolute Uri too.
+        if (Path.IsPathRooted(source))
+            return $"file-{(uint)source.GetHashCode():x8}{Path.GetExtension(source)}";
+
+        return Uri.TryCreate(source, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? $"{uri.Host}:{uri.Port}" : source;
+    }
 
     private static string FormatValue(object? value)
     {

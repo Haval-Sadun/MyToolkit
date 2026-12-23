@@ -39,6 +39,7 @@ public static class MyToolkitHostingExtensions
         configure(options);
         CheckOptions(options);
         AppIdentity.Use(options.AppName!);
+        Theme.Breakpoints.Wide = options.WideFrom;
         Experiments.Load();
 
         if (options.Version is not null)
@@ -81,6 +82,9 @@ public static class MyToolkitHostingExtensions
         ToolkitChecks.Options(problems, options.AppName, options.Strings is not null, options.Popups is not null, options.ServiceAssemblies.Count);
         if (Interlocked.Exchange(ref _used, 1) != 0)
             problems.Add("UseMyToolkit was called twice.");
+
+        if (!(options.WideFrom > 0))
+            problems.Add("options.WideFrom must be a width above 0.");
 
         if (options.Strings is not null && !StringsLoad(options.Strings))
             problems.Add("options.Strings has no resources: check the base name (namespace + file name, no .resx) and the assembly.");
@@ -127,7 +131,7 @@ public static class MyToolkitHostingExtensions
     // Registered before the app's own services: ToolkitViewModel.RunSafeAsync resolves ErrorHandler through the locator on any throw.
     private static void RegisterServices(IServiceCollection services, MyToolkitOptions options)
     {
-        services.TryAddSingleton<AppLogger>();
+        services.TryAddSingleton(_ => new AppLogger(options.Logging));
         services.TryAddSingleton(typeof(IErrorTextProvider), options.ErrorTextType ?? typeof(LocalizedErrorTextProvider));
         services.TryAddSingleton(typeof(IErrorPageTheme), options.ErrorPageThemeType ?? typeof(ResourceDictionaryErrorPageTheme));
         services.TryAddSingleton(typeof(IErrorToastPresenter), options.ErrorToastType ?? typeof(AppToastErrorPresenter));
