@@ -6,9 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **MyToolkit** is an opinionated MAUI base library: the starting point for future apps. A new app should get navigation, popups, controls, error handling, logging, theme and storage from here instead of rebuilding them. It is not a menu of optional helpers — everything in it is meant to be used by the app that references it, and nothing stays in it that no app uses.
 
-The only living consumer is `ZagrosTune` (`../../ZagrosTune`), via `<ProjectReference>` while developing. KurdishConnect and SyriaBet are abandoned; their code was removed (recoverable from the `pre-cleanup` tag). No app-specific business logic, no authentication/current-user coupling, no hardcoded UI strings.
+The only living consumer is `ZagrosTune` (`../../ZagrosTune`), via the nuget.org package, or `<ProjectReference>` while developing. KurdishConnect and SyriaBet are abandoned; their code was removed (recoverable from the `pre-cleanup` tag). No app-specific business logic, no authentication/current-user coupling, no hardcoded UI strings.
 
-An app sets itself up with one call, `builder.UseMyToolkit(...)` (`Hosting/`), and follows the conventions in `README.md`, which is also the recipe for a new app. A startup check (`ToolkitChecks`) lists every setup mistake in one message. Version 2.0.0 (packed into the local feed `C:\NuGet\test-packages`, tag `v2.0.0`, not on nuget.org; ZagrosTune can build against the source or the package).
+An app sets itself up with one call, `builder.UseMyToolkit(...)` (`Hosting/`), and follows the conventions in `README.md`, which is also the recipe for a new app. A startup check (`ToolkitChecks`) lists every setup mistake in one message. It is on nuget.org since 2.1.4: a push to `main` with a new `<Version>` publishes it (`.github/workflows/publish-package.yml`, Trusted Publishing, Windows runner), and a published version can only be hidden.
 
 Target frameworks: `net11.0-android`, `net11.0-ios`, `net11.0-windows10.0.19041.0` (Mac Catalyst is not supported), and a platform-free `net11.0` (no MAUI): it compiles only the files listed in `PlatformFree.props` (each needs no MAUI type), so a plain `net11.0` project such as ZagrosTune.Core can use them and be unit-tested. A new file is MAUI-only until it is added to that list; `AppLogger`, `ServiceHelper` and `AppVersionSource` work in both (their MAUI parts sit under `#if MAUI_PLATFORM` / `AppLogger.Maui.cs`; a test double derives from `AppLogger` through its protected constructor, and the platform-free `ServiceHelper` is given its container with `ServiceHelper.Use`). One package, one id: the `net11.0` build is just another target of `Haval.MyToolkit`.
 
@@ -16,7 +16,7 @@ Target frameworks: `net11.0-android`, `net11.0-ios`, `net11.0-windows10.0.19041.
 
 Build the library: `dotnet build MyToolkit.csproj` (all targets). There is no test project here: validation is building and running ZagrosTune. Everything in the platform-free `net11.0` build is unit-tested through ZagrosTune's test project (ZagrosTune.Core references this library).
 
-Build ZagrosTune against this source (publish to nuget.org only when asked):
+Build ZagrosTune against this source (raise the version and push only when asked: that publishes):
 ```
 dotnet build ..\..\ZagrosTune\src\ZagrosTune\ZagrosTune.csproj -f net11.0-android -p:UseMyToolkitProjectReference=true
 dotnet test ..\..\ZagrosTune\tests\ZagrosTune.Tests\ZagrosTune.Tests.csproj -p:UseMyToolkitProjectReference=true
