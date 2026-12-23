@@ -44,4 +44,4 @@ Colors and fonts come from the popup palette (`PopupTheme.Apply`): `PrimaryColor
 - `OptionsLayout` holds the item menu's layout rules (columns, when plain rows fold into tiles): pure, tested.
 - Older sheets that are not here (sleep timer, bookmarks, ...) can adopt `SheetContentView` when they are next touched.
 
-On Android an app that uses `SegmentedControl` swipes must call `SegmentSwipeRouter.Handle` from its activity's `DispatchTouchEvent` (see that class).
+On Android an app that uses `SegmentedControl` or `DragArea` swipes must call `SwipeTouchRouter.Handle` from its activity's `DispatchTouchEvent` (see that class).

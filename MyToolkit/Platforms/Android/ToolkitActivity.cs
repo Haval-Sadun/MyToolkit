@@ -83,7 +83,7 @@ public abstract class ToolkitActivity : MauiAppCompatActivity
             Bubble.OnTouch(e);
 
         // The router also notes where each touch went down, for the edge back gesture.
-        if (e is not null && SegmentSwipeRouter.Handle(this, e, cancel => base.DispatchTouchEvent(cancel)))
+        if (e is not null && SwipeTouchRouter.Handle(this, e, cancel => base.DispatchTouchEvent(cancel)))
             return true;
 
         return base.DispatchTouchEvent(e);

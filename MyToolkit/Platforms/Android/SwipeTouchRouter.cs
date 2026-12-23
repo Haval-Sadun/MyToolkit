@@ -8,7 +8,7 @@ namespace MyToolkit.Platforms.Android;
 /// <summary>Routes a sideways drag over a control's zone (a <see cref="SegmentedControl"/>'s content, a <see cref="DragArea"/>'s routed zone) to that control, before any view sees it.
 /// A MAUI pan recognizer on a parent never hears a drag that a scrolling list (RecyclerView) child already took; the activity sees every touch first, so the router can follow the finger itself.
 /// It steps aside for a drag that starts at the screen edge (the system's back gesture), that starts out vertical (a scroll), or that a sideways-scrolling view under the finger can still use (a carousel).</summary>
-public static class SegmentSwipeRouter
+public static class SwipeTouchRouter
 {
     private enum State
     {
@@ -22,7 +22,6 @@ public static class SegmentSwipeRouter
 
     private static State _state = State.Idle;
     private static ISwipeRouted? _active;
-    private static global::Android.Views.View? _root;
     private static float _downX;
     private static float _downY;
     private static float _startX;
@@ -41,7 +40,7 @@ public static class SegmentSwipeRouter
             Reset();
     }
 
-    /// <summary>Call from the activity's <c>DispatchTouchEvent</c>: <c>if (SegmentSwipeRouter.Handle(this, e, cancel => base.DispatchTouchEvent(cancel))) return true;</c>. True when the router took the event (the rest of a drag it follows); false lets it through to the views.</summary>
+    /// <summary>Call from the activity's <c>DispatchTouchEvent</c>: <c>if (SwipeTouchRouter.Handle(this, e, cancel => base.DispatchTouchEvent(cancel))) return true;</c>. True when the router took the event (the rest of a drag it follows); false lets it through to the views.</summary>
     public static bool Handle(Activity activity, MotionEvent e, Func<MotionEvent, bool> dispatch)
     {
         switch (e.ActionMasked)
@@ -55,7 +54,6 @@ public static class SegmentSwipeRouter
                     _active = control;
                     _downX = e.RawX;
                     _downY = e.RawY;
-                    _root = activity.Window?.DecorView;
                     _state = State.Pending;
                 }
 
@@ -94,7 +92,7 @@ public static class SegmentSwipeRouter
                 return false;
 
             // Up or down first: a scroll, leave it to the list. Sideways but a carousel under the finger can still scroll that way: leave it to the carousel.
-            if (axis != DragAxis.Horizontal || CanScrollSideways(_root, (int)e.RawX, (int)e.RawY, dx < 0 ? 1 : -1) || !control.TryBeginDrag())
+            if (axis != DragAxis.Horizontal || ScrollsSidewaysAt(control.SwipeZone?.Handler?.PlatformView as global::Android.Views.View, (int)e.RawX, (int)e.RawY, dx < 0 ? 1 : -1) || !control.TryBeginDrag())
             {
                 Reset();
                 return false;
@@ -133,10 +131,28 @@ public static class SegmentSwipeRouter
     {
         _state = State.Idle;
         _active = null;
-        _root = null;
     }
 
     private static float Density(Activity? activity) => (activity ?? global::Microsoft.Maui.ApplicationModel.Platform.CurrentActivity)?.Resources?.DisplayMetrics?.Density is { } density and > 0 ? density : 1;
+
+    /// <summary>Whether something in the zone, or drawn over it, can still scroll that way. What lies behind the zone does not count: a page under an open full-screen layer stays visible to Android.</summary>
+    private static bool ScrollsSidewaysAt(global::Android.Views.View? zone, int x, int y, int direction)
+    {
+        if (CanScrollSideways(zone, x, y, direction))
+            return true;
+
+        for (var branch = zone; branch?.Parent is ViewGroup parent; branch = parent)
+        {
+            // Later children are drawn over earlier ones.
+            for (var i = parent.IndexOfChild(branch) + 1; i < parent.ChildCount; i++)
+            {
+                if (CanScrollSideways(parent.GetChildAt(i), x, y, direction))
+                    return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Whether any visible view under the finger (not only the topmost: an overlay or wrapper can sit over a sideways list) can still scroll that way.</summary>
     private static bool CanScrollSideways(global::Android.Views.View? view, int x, int y, int direction)

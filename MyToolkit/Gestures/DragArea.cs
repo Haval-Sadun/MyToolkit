@@ -500,7 +500,7 @@ public sealed partial class DragArea : ContentView, ISwipeRouted
 
         _zone = null;
 #if ANDROID
-        MyToolkit.Platforms.Android.SegmentSwipeRouter.Unregister(this);
+        MyToolkit.Platforms.Android.SwipeTouchRouter.Unregister(this);
 #elif WINDOWS
         MyToolkit.Platforms.Windows.SwipePointerRouter.Unregister(this);
 #endif
@@ -509,7 +509,7 @@ public sealed partial class DragArea : ContentView, ISwipeRouted
     private void OnZoneHandlerChanged(object? sender, EventArgs e)
     {
 #if ANDROID
-        MyToolkit.Platforms.Android.SegmentSwipeRouter.Unregister(this);
+        MyToolkit.Platforms.Android.SwipeTouchRouter.Unregister(this);
 #elif WINDOWS
         MyToolkit.Platforms.Windows.SwipePointerRouter.Unregister(this);
 #endif
@@ -519,7 +519,7 @@ public sealed partial class DragArea : ContentView, ISwipeRouted
     private void RegisterRouter()
     {
 #if ANDROID
-        MyToolkit.Platforms.Android.SegmentSwipeRouter.Register(this);
+        MyToolkit.Platforms.Android.SwipeTouchRouter.Register(this);
 #elif WINDOWS
         MyToolkit.Platforms.Windows.SwipePointerRouter.Register(this);
 #endif
